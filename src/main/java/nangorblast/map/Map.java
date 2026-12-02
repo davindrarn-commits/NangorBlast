@@ -35,8 +35,22 @@ public class Map implements Updatable {
         return isInside(p) ? grid[p.y()][p.x()] : ' ';
     }
 
-    public boolean isWalkable(Position p) {
-        return isInside(p) && getSymbol(p) != '#';
+    public boolean isWalkable(Position position) {
+        return isInside(position) && switch (getSymbol(position)) {
+            case '#', 'D', 'R', 'G' -> false;
+            default -> true;
+        };
+    }
+
+    public double getPlayerMovementMultiplier(Position position) {
+        return getSymbol(position) == 'W' ? 0.5 : 1.0;
+    }
+
+    public void removeBreakableBlock(Position position) {
+        char symbol = getSymbol(position);
+        if (symbol == 'D' || symbol == 'R') {
+            grid[position.y()][position.x()] = '.';
+        }
     }
 
     @Override
