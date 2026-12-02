@@ -3,76 +3,44 @@ package nangorblast.map;
 import nangorblast.core.Position;
 import nangorblast.core.Updatable;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * STUB sementara milik P4. P4: GANTI FILE INI dengan Map sesungguhnya
- * (Tile, Gate, Switch, validasi, dst). Pertahankan method yang dipakai P1:
- * getWidth, getHeight, getSymbol, isWalkable, getPlayerSpawn, update.
+ * STUB sementara milik P4.
+ * P4 wajib mengganti isi kelas ini dengan pemuatan file config, validasi map (F00.3),
+ * serta mekanisme lingkungan Blue Resort (Water Tile, Switch, Gate - F07.3.2).
  */
 public class Map implements Updatable {
-    private final char[][] grid;
-    private final int width;
-    private final int height;
-    private final Position playerSpawn;
+    private static final int WIDTH = 14;
+    private static final int HEIGHT = 10;
+    private final char[][] grid = new char[HEIGHT][WIDTH];
 
-    private Map(char[][] grid, Position playerSpawn) {
-        this.grid = grid;
-        this.height = grid.length;
-        this.width = grid[0].length;
-        this.playerSpawn = playerSpawn;
-    }
-
-    public static Map loadFromFile(Path path) throws IOException {
-        List<String> lines = new ArrayList<>(Files.readAllLines(path));
-        lines.removeIf(String::isBlank);
-        if (lines.isEmpty()) {
-            throw new IOException("File map kosong: " + path);
-        }
-        char[][] grid = new char[lines.size()][];
-        Position spawn = null;
-        for (int y = 0; y < lines.size(); y++) {
-            grid[y] = lines.get(y).toCharArray();
-            for (int x = 0; x < grid[y].length; x++) {
-                if (grid[y][x] == 'P') {
-                    spawn = new Position(x, y);
-                    grid[y][x] = '.';
-                }
+    public Map() {
+        for (int y = 0; y < HEIGHT; y++) {
+            for (int x = 0; x < WIDTH; x++) {
+                boolean border = (y == 0 || y == HEIGHT - 1 || x == 0 || x == WIDTH - 1);
+                grid[y][x] = border ? '#' : '.';
             }
         }
-        if (spawn == null) {
-            throw new IOException("Map tidak punya titik spawn Player (P)");
-        }
-        return new Map(grid, spawn);
+        grid[1][12] = 'X';
     }
 
-    public int getWidth() { return width; }
-    public int getHeight() { return height; }
-    public Position getPlayerSpawn() { return playerSpawn; }
+    public int getWidth() { return WIDTH; }
+    public int getHeight() { return HEIGHT; }
+    public Position getPlayerSpawn() { return new Position(1, 1); }
 
     public boolean isInside(Position p) {
-        return p.y() >= 0 && p.y() < height && p.x() >= 0 && p.x() < grid[p.y()].length;
+        return p.x() >= 0 && p.x() < WIDTH && p.y() >= 0 && p.y() < HEIGHT;
     }
 
     public char getSymbol(Position p) {
         return isInside(p) ? grid[p.y()][p.x()] : ' ';
     }
 
-    /** Sementara: Block (# D R) dan Gate tertutup (G) menghalangi. */
     public boolean isWalkable(Position p) {
-        if (!isInside(p)) {
-            return false;
-        }
-        char c = getSymbol(p);
-        return c != '#' && c != 'D' && c != 'R' && c != 'G';
+        return isInside(p) && getSymbol(p) != '#';
     }
 
     @Override
     public void update(double deltaTime) {
-        // TODO(P4): perbarui Gate yang menunggu tile kosong, dll.
+        // TODO(P4): perbarui mekanisme lingkungan map
     }
 }
