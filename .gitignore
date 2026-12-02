@@ -1,5 +1,6 @@
 # Build
 build/
+bin/
 .gradle/
 out/
 *.class
@@ -8,3 +9,6 @@ out/
 .idea/
 .vscode/
 *.iml
+
+#macOS
+.DS_Store
