@@ -1,9 +1,15 @@
-# Nangor Blast - Makefile (membungkus Gradle)
-# Gradle `run` tidak meneruskan terminal asli, jadi game dijalankan lewat
-# skrip hasil `installDist` agar input keyboard real-time bekerja.
-
-GRADLE := $(shell if [ -x ./gradlew ]; then echo ./gradlew; else echo gradle; fi)
-APP    := build/install/NangorBlast/bin/NangorBlast
+ifeq ($(OS),Windows_NT)
+  ifeq ($(shell echo %OS%),Windows_NT)
+    GRADLE := .\gradlew.bat
+    APP    := build\install\NangorBlast\bin\NangorBlast.bat
+  else
+    GRADLE := sh ./gradlew
+    APP    := ./build/install/NangorBlast/bin/NangorBlast
+  endif
+else
+  GRADLE := sh ./gradlew
+  APP    := ./build/install/NangorBlast/bin/NangorBlast
+endif
 
 .PHONY: build run clean
 
@@ -11,7 +17,7 @@ build:
 	$(GRADLE) installDist
 
 run: build
-	./$(APP)
+	$(APP)
 
 clean:
 	$(GRADLE) clean

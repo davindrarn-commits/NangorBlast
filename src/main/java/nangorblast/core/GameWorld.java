@@ -3,17 +3,18 @@ package nangorblast.core;
 import nangorblast.map.Map;
 import nangorblast.player.Player;
 
-import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Pusat state permainan (F00.1). Restart = membangun ulang lewat initialize().
- * Semua perubahan state hanya dilakukan dari thread GameLoop.
+ *
+ * ATURAN: semua perubahan state hanya dari thread GameLoop. Modul lain
+ * (Player, Bomb, Enemy, ...) berinteraksi dengan dunia lewat method publik di sini.
  */
 public class GameWorld implements Updatable {
     public static final double GAME_DURATION = 300.0;
+    private static final char EXIT_SYMBOL = 'X';
 
     private final Path mapPath;
     private Map currentMap;
@@ -22,31 +23,34 @@ public class GameWorld implements Updatable {
     private double timer;
     private GameState gameState = GameState.MENU;
 
-    // TODO(P2/P3): pecah jadi List<Enemy> enemies, List<Bomb> bombs,
-    //              List<Explosion> explosions, List<Block> blocks, List<PowerUp> powerUps
-    //              (sesuai diagram). Sementara semua yang Updatable ditaruh di sini.
-    private final List<Updatable> entities = new ArrayList<>();
+    // TODO(P2/P3/P4): pecah menjadi EntityList<Enemy>, EntityList<Bomb>,
+    //   EntityList<Explosion>, EntityList<Block>, EntityList<PowerUp> saat kelasnya tersedia.
+    private final EntityList<GameEntity> entities = new EntityList<>();
 
     public GameWorld(Path mapPath) {
         this.mapPath = mapPath;
     }
 
-    /** F00: bangun dunia dari nol. */
+    // ------------------------------------------------------------ siklus hidup
+
+    /**
+     * F00: bangun dunia dari nol.
+     * @throws IllegalStateException bila map tidak dapat dimuat / tidak valid.
+     */
     public void initialize() {
-        try {
-            // TODO(P4): ganti dengan MapLoader + MapValidator (InvalidMapException).
-            currentMap = Map.loadFromFile(mapPath);
-        } catch (IOException e) {
-            throw new IllegalStateException("Gagal memuat map: " + mapPath, e);
-        }
+        // TODO(P4): ganti inisialisasi stub ini dengan pemuatan & validasi map dari mapPath
+        //           (lempar IllegalStateException jika map tidak valid sesuai F00.3).
+        currentMap = new Map();
+
         player = new Player(currentMap.getPlayerSpawn());
         score = new Score();
         entities.clear();
         timer = GAME_DURATION;
         gameState = GameState.PLAYING;
+        // TODO(P2/P3/P4): inisialisasi Block, Enemy, Boss, dan PowerUp ke dalam world.
     }
 
-    /** Restart bersih: bangun ulang semuanya, bukan mereset field satu per satu. */
+    /** F00.4: Restart mengembalikan seluruh state permainan ke kondisi awal. */
     public void restart() {
         initialize();
     }
@@ -59,9 +63,10 @@ public class GameWorld implements Updatable {
         updateTimer(deltaTime);
         currentMap.update(deltaTime);
         player.update(deltaTime);
-        for (Updatable entity : entities) {
-            entity.update(deltaTime);
-        }
+        entities.updateAll(deltaTime);
+
+        updateInteractions();
+        entities.removeInactive();
     }
 
     public void updateTimer(double deltaTime) {
@@ -72,21 +77,66 @@ public class GameWorld implements Updatable {
         return (int) Math.ceil(timer);
     }
 
+    // ------------------------------------------------------------ akhir permainan
+
     public void onWin() {
+        if (gameState != GameState.PLAYING) {
+            return;
+        }
         score.applyWinBonus(player.getLives(), getRemainingSeconds());
         gameState = GameState.WIN;
     }
 
     public void onLose() {
+        if (gameState != GameState.PLAYING) {
+            return;
+        }
         gameState = GameState.LOSE;
     }
 
-    // TODO(P2/P3): addBomb, addExplosion, addEnemy, isOccupied(Position),
-    //              findNearestFreeTile(Position), onEnemyDefeated(Enemy), dst.
+    /** Player berdiri di tile Exit. */
+    public boolean isPlayerOnExit() {
+        return currentMap.getSymbol(player.getPosition()) == EXIT_SYMBOL;
+    }
 
+    /** TODO(P3): kembalikan true bila seluruh Enemy & Boss sudah dikalahkan (F09.4). */
+    public boolean allBossesDefeated() {
+        return false;
+    }
+
+    // ------------------------------------------------------------ untuk P2/P3/P4
+
+    /** Mendaftarkan entitas dunia (Bomb, Explosion, Enemy, Block, PowerUp). */
+    public void addEntity(GameEntity entity) {
+        entities.add(entity);
+    }
+
+    /** Tambah skor (nilai berasal dari scoreValue Enemy/Boss). */
+    public void addScore(int points) {
+        score.addPoints(points);
+    }
+
+    /** Cek apakah tile ditempati Player atau entitas aktif lain. */
+    public boolean isOccupied(Position position) {
+        return player.getPosition().equals(position) || !entities.findAt(position).isEmpty();
+    }
+
+    /** Entitas aktif di tile tertentu. */
+    public List<GameEntity> getEntitiesAt(Position position) {
+        return entities.findAt(position);
+    }
+
+    private void updateInteractions() {
+        // TODO(P2/P3/P4): panggil resolusi interaksi antar entitas di sini setelah kelasnya dibuat.
+    }
+
+    // ------------------------------------------------------------ akses (dibaca Renderer)
+
+    public Path getMapPath() { return mapPath; }
     public Map getCurrentMap() { return currentMap; }
     public Player getPlayer() { return player; }
     public Score getScore() { return score; }
     public GameState getGameState() { return gameState; }
     public void setGameState(GameState state) { this.gameState = state; }
+    public List<GameEntity> getEntities() { return entities.snapshot(); }
 }
