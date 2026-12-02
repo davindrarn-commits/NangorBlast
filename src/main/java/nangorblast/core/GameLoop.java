@@ -1,5 +1,6 @@
 package nangorblast.core;
 
+import nangorblast.bomb.BombType;
 import nangorblast.ui.Renderer;
 
 /**
@@ -101,9 +102,20 @@ public class GameLoop implements Runnable {
             case MOVE_LEFT -> move(Direction.LEFT);
             case MOVE_RIGHT -> move(Direction.RIGHT);
             case PLACE_BOMB, DETONATE, SELECT_NORMAL_BOMB, SELECT_PUMPED_BOMB, SELECT_REMOTE_BOMB -> {
-                // TODO(P2): panggil world.getPlayer().placeBomb(world) / detonateRemoteBombs(world)
-                //           / selectBomb(BombType) sesuai command (hanya saat PLAYING).
-            }
+                // Masang bom, milih jenis bom, atau detonate Remote Bomb saat PLAYING.
+                if (state == GameState.PLAYING) {
+                    var player = world.getPlayer();
+
+                    switch (command) {
+                        case PLACE_BOMB -> player.placeBomb(world);
+                        case DETONATE -> player.detonateRemoteBombs(world);
+                        case SELECT_NORMAL_BOMB -> player.selectBomb(BombType.NORMAL);
+                        case SELECT_PUMPED_BOMB -> player.selectBomb(BombType.PUMPED);
+                        case SELECT_REMOTE_BOMB -> player.selectBomb(BombType.REMOTE);
+                    }
+                }
+            }           
+            
             case PAUSE -> pause();
             case RESUME -> resume();
             case RESTART -> {
