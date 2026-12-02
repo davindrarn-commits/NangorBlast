@@ -1,10 +1,15 @@
 package nangorblast.core;
 
-import nangorblast.map.Map;
-import nangorblast.player.Player;
-
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional; 
+
+import nangorblast.bomb.Bomb;
+import nangorblast.bomb.Explosion;
+import nangorblast.map.Map;
+import nangorblast.player.Player; 
 
 /**
  * Pusat state permainan (F00.1). Restart = membangun ulang lewat initialize().
@@ -63,10 +68,12 @@ public class GameWorld implements Updatable {
         updateTimer(deltaTime);
         currentMap.update(deltaTime);
         player.update(deltaTime);
+        player.updateMovement(deltaTime, this);
         entities.updateAll(deltaTime);
 
         updateInteractions();
         entities.removeInactive();
+        player.tryRespawn(this);
     }
 
     public void updateTimer(double deltaTime) {
@@ -96,7 +103,8 @@ public class GameWorld implements Updatable {
 
     /** Player berdiri di tile Exit. */
     public boolean isPlayerOnExit() {
-        return currentMap.getSymbol(player.getPosition()) == EXIT_SYMBOL;
+        return !player.isRespawning()
+                && currentMap.getSymbol(player.getPosition()) == EXIT_SYMBOL;
     }
 
     /** TODO(P3): kembalikan true bila seluruh Enemy & Boss sudah dikalahkan (F09.4). */
@@ -118,16 +126,98 @@ public class GameWorld implements Updatable {
 
     /** Cek apakah tile ditempati Player atau entitas aktif lain. */
     public boolean isOccupied(Position position) {
-        return player.getPosition().equals(position) || !entities.findAt(position).isEmpty();
+        boolean occupiedByPlayer = player.getLives() > 0
+                && !player.isRespawning()
+                && player.getPosition().equals(position);
+        return occupiedByPlayer || !getEntitiesAt(position).isEmpty();
     }
 
     /** Entitas aktif di tile tertentu. */
     public List<GameEntity> getEntitiesAt(Position position) {
         return entities.findAt(position);
     }
+    
+    /** Cek apakah Player dapat memasuki tile tertentu. */
+    public boolean canPlayerEnter(Position position) {
+        return currentMap.isWalkable(position)
+            && getEntitiesAt(position).stream()
+                    .noneMatch(GameEntity::blocksPlayerMovement);
+    }
+
+    /** Cari tile respawn terdekat. */
+    public Optional<Position> findRespawnTile(Position spawn) {
+        Position nearest = null;
+        int nearestDistance = Integer.MAX_VALUE;
+
+        for (int y = 0; y < currentMap.getHeight(); y++) {
+            for (int x = 0; x < currentMap.getWidth(); x++) {
+                Position candidate = new Position(x, y);
+                int distance = Math.abs(x - spawn.x()) + Math.abs(y - spawn.y());
+
+                if (distance < nearestDistance
+                        && currentMap.isWalkable(candidate)
+                        && getEntitiesAt(candidate).isEmpty()) {
+                    nearest = candidate;
+                    nearestDistance = distance;
+                }
+            }
+        }
+
+        return Optional.ofNullable(nearest);
+    }
 
     private void updateInteractions() {
         // TODO(P2/P3/P4): panggil resolusi interaksi antar entitas di sini setelah kelasnya dibuat.
+        List<Bomb> bombs = new ArrayList<>();
+        List<Explosion> explosions = new ArrayList<>();
+
+        for (GameEntity entity : entities.snapshot()) {
+            if (entity instanceof Bomb bomb && bomb.isActive()) {
+                bombs.add(bomb);
+            } else if (entity instanceof Explosion explosion && explosion.isActive()) {
+                explosions.add(explosion);
+            }
+        }
+
+        ArrayDeque<Bomb> pending = new ArrayDeque<>();
+
+        for (Bomb bomb : bombs) {
+            if (explosions.stream().anyMatch(blast -> blast.hits(bomb.getPosition()))) {
+                bomb.trigger();
+            }
+
+            if (bomb.isReadyToDetonate()) {
+                pending.addLast(bomb);
+            }
+        }
+
+        // bom ikut meledak bila terkena ledakan bom lain.
+        while (!pending.isEmpty()) {
+            Bomb bomb = pending.removeFirst();
+            Explosion explosion = bomb.detonate();
+            if (explosion == null) {
+                continue;
+            }
+
+            explosion.calculateAffectedTiles(currentMap);
+            explosions.add(explosion);
+            addEntity(explosion);
+
+            for (Bomb other : bombs) {
+                if (other.isActive()
+                        && !other.isReadyToDetonate()
+                        && explosion.hits(other.getPosition())) {
+                    other.trigger();
+                    pending.addLast(other);
+                }
+            }
+        }
+
+        for (Explosion explosion : explosions) {
+            if (explosion.hits(player.getPosition())) {
+                player.takeDamage(explosion.getDamageActivation(), this);
+            }
+        }
     }
 
     // ------------------------------------------------------------ akses (dibaca Renderer)
