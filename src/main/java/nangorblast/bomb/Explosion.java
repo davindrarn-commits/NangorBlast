@@ -44,15 +44,7 @@ public final class Explosion implements GameEntity, Updatable {
                     break;
                 }
 
-                char symbol = map.getSymbol(tile);
-                if (symbol == '#' || symbol == 'G') {
-                    break;
-                }
-
-                if (symbol == 'D' || symbol == 'R') {
-                    if (symbol == 'D' || canDestroyReinforcedBlock()) {
-                        map.removeBreakableBlock(tile);
-                    }
+                if (map.applyExplosionHit(tile, canDestroyReinforcedBlock())) {
                     break;
                 }
 

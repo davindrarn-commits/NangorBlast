@@ -114,8 +114,8 @@ public class GameLoop implements Runnable {
                         case SELECT_REMOTE_BOMB -> player.selectBomb(BombType.REMOTE);
                     }
                 }
-            }           
-            
+            }
+
             case PAUSE -> pause();
             case RESUME -> resume();
             case RESTART -> {
