@@ -1,8 +1,8 @@
 package nangorblast.map;
 
+import nangorblast.core.Direction;
 import nangorblast.core.Position;
 
-import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
@@ -74,193 +74,55 @@ public class MapValidator {
         validateReachability(map);
     }
 
-    private void validateReachability(Map map) throws InvalidMapException {
-        new ReachabilitySearch(map).validate();
+    private static class SearchState {
+        final Position position;
+        final boolean gatesOpen;
+        final boolean visitedBoss;
+
+        SearchState(Position position, boolean gatesOpen, boolean visitedBoss) {
+            this.position = position;
+            this.gatesOpen = gatesOpen;
+            this.visitedBoss = visitedBoss;
+        }
     }
 
-    private enum Obstacle { NONE, INDESTRUCTIBLE, DESTRUCTIBLE }
+    private void validateReachability(Map map) throws InvalidMapException {
+        boolean[][][][] visited = new boolean[map.getHeight()][map.getWidth()][2][2];
+        ArrayDeque<SearchState> queue = new ArrayDeque<>();
+        Position start = map.getPlayerSpawn();
+        Position boss = map.getBossSpawn();
+        Position exit = map.getExitPosition();
+        boolean initiallyOpen = map.getTargetGateState() == GateState.OPEN;
+        boolean initiallyAtBoss = start.equals(boss);
+        queue.addLast(new SearchState(start, initiallyOpen, initiallyAtBoss));
+        visited[start.y()][start.x()][initiallyOpen ? 1 : 0][initiallyAtBoss ? 1 : 0] = true;
 
-    private record SearchState(int player, BigInteger removed, BigInteger openGates,
-                               boolean targetOpen, boolean visitedBoss) { }
-
-    private record Blast(BigInteger area, BigInteger removed) { }
-
-    private static final class ReachabilitySearch {
-        private static final int MAX_STATES = 100_000;
-        private static final int NORMAL_RANGE = 1;
-        private static final int PUMPED_RANGE = 3;
-        private static final int[][] DIRECTIONS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-
-        private final int width;
-        private final int height;
-        private final TileType[] terrain;
-        private final Obstacle[] obstacles;
-        private final int boss;
-        private final int exit;
-        private final BigInteger gateMask;
-        private final SearchState initial;
-
-        private ReachabilitySearch(Map map) {
-            width = map.getWidth();
-            height = map.getHeight();
-            terrain = new TileType[width * height];
-            obstacles = new Obstacle[width * height];
-            BigInteger gates = BigInteger.ZERO;
-            BigInteger openGates = BigInteger.ZERO;
-            for (int y = 0; y < height; y++) {
-                for (int x = 0; x < width; x++) {
-                    Position position = new Position(x, y);
-                    int index = index(position);
-                    Tile tile = map.getTile(position);
-                    terrain[index] = tile.getType();
-                    if (tile instanceof Gate gate) {
-                        gates = gates.setBit(index);
-                        if (gate.getState() == GateState.OPEN) {
-                            openGates = openGates.setBit(index);
-                        }
-                    }
-                    Block block = map.getBlockAt(position).orElse(null);
-                    obstacles[index] = block == null || !block.isActive() ? Obstacle.NONE
-                            : block instanceof DestructibleBlock ? Obstacle.DESTRUCTIBLE
-                            : Obstacle.INDESTRUCTIBLE;
-                }
-            }
-            gateMask = gates;
-            boss = index(map.getBossSpawn());
-            exit = index(map.getExitPosition());
-            int spawn = index(map.getPlayerSpawn());
-            initial = new SearchState(spawn, BigInteger.ZERO, openGates,
-                    map.getTargetGateState() == GateState.OPEN, spawn == boss);
-        }
-
-        private int index(Position position) { return position.y() * width + position.x(); }
-
-        private int neighbor(int tile, int[] direction) {
-            int x = tile % width + direction[0];
-            int y = tile / width + direction[1];
-            return x < 0 || x >= width || y < 0 || y >= height ? -1 : y * width + x;
-        }
-
-        private boolean hasBlock(int tile, SearchState state) {
-            return obstacles[tile] != Obstacle.NONE && !state.removed().testBit(tile);
-        }
-
-        private boolean isPassable(int tile, SearchState state) {
-            return tile >= 0 && !hasBlock(tile, state)
-                    && (!gateMask.testBit(tile) || state.openGates().testBit(tile));
-        }
-
-        private void validate() throws InvalidMapException {
-            ArrayDeque<SearchState> queue = new ArrayDeque<>();
-            Set<SearchState> seen = new HashSet<>();
-            enqueue(initial, queue, seen);
-            boolean bossReachable = false;
-            while (!queue.isEmpty()) {
-                SearchState state = queue.removeFirst();
-                bossReachable |= state.visitedBoss();
-                if (state.visitedBoss() && state.player() == exit) {
-                    return;
-                }
-                for (int[] direction : DIRECTIONS) {
-                    SearchState next = move(state, neighbor(state.player(), direction), -1);
-                    if (next != null) {
-                        enqueue(next, queue, seen);
-                    }
-                }
-                addBombTransitions(state, NORMAL_RANGE, queue, seen);
-                addBombTransitions(state, PUMPED_RANGE, queue, seen);
-            }
-            throw new InvalidMapException(bossReachable
-                    ? "Tidak ditemukan jalur menuju Exit setelah mencapai Boss, dengan aturan Block/Switch/Gate"
-                    : "Tidak ditemukan jalur Player menuju Boss, dengan aturan Block/Switch/Gate");
-        }
-
-        private void enqueue(SearchState state, ArrayDeque<SearchState> queue,
-                             Set<SearchState> seen) throws InvalidMapException {
-            if (seen.add(state)) {
-                if (seen.size() > MAX_STATES) {
-                    throw new InvalidMapException("Validasi jalur belum dapat disimpulkan: "
-                            + "jumlah keadaan melebihi batas " + MAX_STATES);
-                }
-                queue.addLast(state);
-            }
-        }
-
-        private SearchState move(SearchState state, int next, int bomb) {
-            if (next == bomb || !isPassable(next, state)) {
-                return null;
-            }
-            boolean targetOpen = state.targetOpen();
-            BigInteger openGates = state.openGates();
-            if (terrain[next] == TileType.SWITCH) {
-                targetOpen = !targetOpen;
-                openGates = targetOpen ? gateMask
-                        : bomb >= 0 && openGates.testBit(bomb)
-                        ? BigInteger.ZERO.setBit(bomb) : BigInteger.ZERO;
-            } else if (!targetOpen && gateMask.testBit(state.player())
-                    && state.player() != bomb) {
-                openGates = openGates.clearBit(state.player());
-            }
-            return new SearchState(next, state.removed(), openGates, targetOpen,
-                    state.visitedBoss() || next == boss);
-        }
-
-        private void addBombTransitions(SearchState placed, int range,
-                                        ArrayDeque<SearchState> queue, Set<SearchState> seen)
-                throws InvalidMapException {
-            int bomb = placed.player();
-            SearchState optimistic = new SearchState(bomb, placed.removed(), gateMask,
-                    true, placed.visitedBoss());
-            if (blast(bomb, optimistic, range).removed().equals(placed.removed())) {
+        while (!queue.isEmpty()) {
+            SearchState current = queue.removeFirst();
+            if (current.visitedBoss && current.position.equals(exit)) {
                 return;
             }
-            ArrayDeque<SearchState> escapeQueue = new ArrayDeque<>();
-            Set<SearchState> escapeSeen = new HashSet<>();
-            escapeQueue.add(placed);
-            escapeSeen.add(placed);
-            while (!escapeQueue.isEmpty()) {
-                SearchState shelter = escapeQueue.removeFirst();
-                Blast result = blast(bomb, shelter, range);
-                if (!result.area().testBit(shelter.player())
-                        && !result.removed().equals(placed.removed())) {
-                    BigInteger openGates = shelter.targetOpen() ? shelter.openGates()
-                            : shelter.openGates().clearBit(bomb);
-                    enqueue(new SearchState(shelter.player(), result.removed(), openGates,
-                            shelter.targetOpen(), shelter.visitedBoss()), queue, seen);
+            for (Direction direction : Direction.values()) {
+                Position next = current.position.translate(direction);
+                if (!map.isInside(next)) {
+                    continue;
                 }
-                for (int[] direction : DIRECTIONS) {
-                    SearchState next = move(shelter, neighbor(shelter.player(), direction), bomb);
-                    if (next != null && escapeSeen.add(next)) {
-                        escapeQueue.addLast(next);
-                    }
+                char symbol = map.getSymbol(next);
+                if (symbol == '#' || ((symbol == 'G' || symbol == 'g') && !current.gatesOpen)) {
+                    continue;
+                }
+                boolean gatesOpen = symbol == 'S' ? !current.gatesOpen : current.gatesOpen;
+                boolean visitedBoss = current.visitedBoss || next.equals(boss);
+                int gateIndex = gatesOpen ? 1 : 0;
+                int bossIndex = visitedBoss ? 1 : 0;
+                if (!visited[next.y()][next.x()][gateIndex][bossIndex]) {
+                    visited[next.y()][next.x()][gateIndex][bossIndex] = true;
+                    queue.addLast(new SearchState(next, gatesOpen, visitedBoss));
                 }
             }
         }
-
-        private Blast blast(int bomb, SearchState state, int range) {
-            BigInteger area = BigInteger.ZERO.setBit(bomb);
-            BigInteger removed = state.removed();
-            for (int[] direction : DIRECTIONS) {
-                int tile = bomb;
-                for (int step = 0; step < range; step++) {
-                    tile = neighbor(tile, direction);
-                    if (tile < 0) {
-                        break;
-                    }
-                    if (hasBlock(tile, state)) {
-                        if (obstacles[tile] == Obstacle.DESTRUCTIBLE) {
-                            removed = removed.setBit(tile);
-                        }
-                        break;
-                    }
-                    if (gateMask.testBit(tile) && !state.openGates().testBit(tile)) {
-                        break;
-                    }
-                    area = area.setBit(tile);
-                }
-            }
-            return new Blast(area, removed);
-        }
+        throw new InvalidMapException("Tidak ditemukan jalur Player menuju Boss lalu Exit "
+                + "dengan aturan Block/Switch/Gate");
     }
 
     private void requireCount(String name, int actual, int expected)
