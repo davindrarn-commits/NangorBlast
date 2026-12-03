@@ -64,7 +64,7 @@ public class Player implements Updatable {
             return;
         }
 
-        // perhitungan jarak tempuh per tick 
+        // perhitungan jarak tempuh per tick
         double movementMultiplier =
                 world.getCurrentMap().getPlayerMovementMultiplier(position);
         double stepDistance = speed * movementMultiplier * deltaTime;
@@ -81,7 +81,7 @@ public class Player implements Updatable {
         clearMovementRequest();
 
         Position next = position.translate(nextDirection);
-        
+
         if (!world.canPlayerEnter(next)) {
             return;
         }
@@ -89,6 +89,7 @@ public class Player implements Updatable {
         position = next;
         direction = nextDirection;
         distanceUntilNextStep = Math.max(0.0, 1.0 + remainingDistance);
+        world.onPlayerPositionChanged();
     }
 
     public void clearMovementRequest() {
@@ -135,6 +136,7 @@ public class Player implements Updatable {
                 position = tile;
                 respawning = false;
                 invulnerabilityTimer = INVULNERABILITY_SECONDS;
+                world.onPlayerRespawned();
             });
         }
     }

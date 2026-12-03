@@ -25,7 +25,7 @@ public final class PumpedBomb extends Bomb {
         }
     }
 
-    // bom siap meledak jika diminta meledak atau saat fuse time habis    
+    // bom siap meledak jika diminta meledak atau saat fuse time habis
     @Override
     public boolean isReadyToDetonate() {
         return active && (detonationRequested || remainingFuseTime <= TIME_EPSILON);

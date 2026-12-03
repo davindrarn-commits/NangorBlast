@@ -12,7 +12,7 @@ public interface GameEntity {
 
     /** false = sudah tidak aktif dan akan dihapus dari dunia oleh GameWorld. */
     boolean isActive();
-    
+
     default boolean blocksPlayerMovement() {
         return true;
     }
