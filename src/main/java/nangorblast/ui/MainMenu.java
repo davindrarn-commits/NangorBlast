@@ -23,36 +23,56 @@ public class MainMenu {
 
     /** Menampilkan menu sampai pemain memilih Start Game atau Exit. */
     public MenuAction show() throws IOException {
+        String errorMessage = null;
         while (true) {
-            out.print(CLEAR + "NANGOR BLAST" + NL + NL
-                    + "1. Start Game" + NL
-                    + "2. How to Play" + NL
-                    + "3. Exit" + NL + NL
-                    + "Pilih (1-3): ");
+            StringBuilder screen = new StringBuilder();
+            screen.append(CLEAR).append("NANGOR BLAST").append(NL).append(NL)
+                  .append("1. Start Game").append(NL)
+                  .append("2. How to Play").append(NL)
+                  .append("3. Exit").append(NL).append(NL);
+            if (errorMessage != null) {
+                screen.append(errorMessage).append(NL);
+            }
+            screen.append("Pilih (1-3): ");
+
+            out.print(screen);
             out.flush();
+
             int ch = terminal.reader().read();
             if (ch < 0) {
                 return MenuAction.EXIT;
             }
-            MenuAction action = handleChoice(ch - '0');
+            int choice = ch - '0';
+            if (choice == 2) {
+                showHowToPlay();
+                errorMessage = null;
+                continue;
+            }
+            MenuAction action = handleChoice(choice);
             if (action != null) {
                 return action;
             }
+            errorMessage = "Pilihan tidak valid! Masukkan angka 1, 2, atau 3.";
         }
     }
 
-    /** Mengembalikan aksi untuk dijalankan Main, atau null bila hanya menampilkan layar. */
+    /** Mengembalikan aksi untuk dijalankan Main, atau null bila pilihan tidak valid. */
     public MenuAction handleChoice(int choice) throws IOException {
-        switch (choice) {
-            case 1: return MenuAction.START;
-            case 2: showHowToPlay(); return null;
-            case 3: return MenuAction.EXIT;
-            default: return null;
-        }
+        return switch (choice) {
+            case 1 -> MenuAction.START;
+            case 2 -> {
+                showHowToPlay();
+                yield null;
+            }
+            case 3 -> MenuAction.EXIT;
+            default -> null;
+        };
     }
 
     public void showHowToPlay() throws IOException {
         out.print(CLEAR + "HOW TO PLAY" + NL + NL
+                + "Tujuan: Kalahkan seluruh musuh & Boss, lalu capai pintu keluar (X)." + NL + NL
+                + "Kontrol:" + NL
                 + "WASD / panah  : bergerak" + NL
                 + "Spasi         : pasang bomb" + NL
                 + "E             : detonasi Remote Bomb" + NL
@@ -60,6 +80,15 @@ public class MainMenu {
                 + "P             : jeda      C: lanjut" + NL
                 + "R             : restart   Q: kembali ke menu (saat jeda / game over)" + NL + NL
                 + "Tekan tombol apa saja untuk kembali...");
+        out.flush();
+        terminal.reader().read();
+    }
+
+    /** Menampilkan pesan (mis. map tidak valid / error) dan menunggu satu tombol. */
+    public void showMessage(String title, String message) throws IOException {
+        out.print(CLEAR + title + NL + NL
+                + message.replace("\n", NL) + NL + NL
+                + "Tekan tombol apa saja untuk kembali ke menu...");
         out.flush();
         terminal.reader().read();
     }
