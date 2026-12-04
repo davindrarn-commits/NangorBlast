@@ -29,14 +29,22 @@ public abstract class NormalEnemy extends Enemy {
     }
 
     /** Berjalan ke titik patrol berikutnya; saat sampai, lanjut ke titik selanjutnya. */
-    protected void patrol(double deltaTime) {
-        Position target = patrolPath.get(patrolIndex);
-        if (position.equals(target)) {
-            patrolIndex = (patrolIndex + 1) % patrolPath.size();
-            target = patrolPath.get(patrolIndex);
+	protected void patrol(double deltaTime) {
+        int size = patrolPath.size();
+        if (size <= 1) {
+            return;
         }
-        if (!position.equals(target)) {
-            moveTowards(target, deltaTime);
+        for (int i = 0; i < size; i++) {
+            Position target = patrolPath.get(patrolIndex);
+            if (position.equals(target)) {
+                patrolIndex = (patrolIndex + 1) % size;
+                target = patrolPath.get(patrolIndex);
+            }
+            if (EnemyPathfinder.nextStep(world.getCurrentMap(), position, target, this::canPathThrough).isPresent()) {
+                moveTowards(target, deltaTime);
+                return;
+            }
+            patrolIndex = (patrolIndex + 1) % size;
         }
     }
 

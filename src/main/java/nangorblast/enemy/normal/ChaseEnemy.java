@@ -66,7 +66,12 @@ public class ChaseEnemy extends NormalEnemy {
             patrol(deltaTime);
             return;
         }
-        moveTowards(nearestPatrolPoint(), deltaTime);
+        Position target = nearestPatrolPoint();
+        if (EnemyPathfinder.nextStep(world.getCurrentMap(), position, target, this::canPathThrough).isEmpty()) {
+            patrol(deltaTime);
+            return;
+        }
+        moveTowards(target, deltaTime);
     }
 
     public ChaseState getState() {
