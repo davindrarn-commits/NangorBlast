@@ -11,7 +11,7 @@ import java.util.concurrent.LinkedBlockingQueue;
  * Thread input. Hanya membaca tombol lalu memasukkan Command ke antrean;
  * TIDAK PERNAH mengubah state game (menghindari race condition).
  */
-public class InputHandler implements Runnable {
+public class InputHandler implements Runnable, CommandSource {
     private static final int EOF = -1;
     private static final int READ_EXPIRED = -2;
 
@@ -46,6 +46,7 @@ public class InputHandler implements Runnable {
     }
 
     /** Dipanggil GameLoop tiap siklus. Mengembalikan null bila antrean kosong. */
+    @Override
     public Command poll() {
         return queue.poll();
     }

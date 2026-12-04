@@ -14,13 +14,13 @@ public class GameLoop implements Runnable {
     private static final double MAX_DELTA = 0.25;        // batasi lonjakan waktu (mis. setelah macet)
 
     private final GameWorld world;
-    private final InputHandler inputHandler;
+    private final CommandSource inputHandler;
     private final Renderer renderer;
     private volatile boolean running;
     private volatile Throwable failure;
     private double lastDeltaTime;
 
-    public GameLoop(GameWorld world, InputHandler inputHandler, Renderer renderer) {
+    public GameLoop(GameWorld world, CommandSource inputHandler, Renderer renderer) {
         this.world = world;
         this.inputHandler = inputHandler;
         this.renderer = renderer;

@@ -7,12 +7,20 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 import nangorblast.bomb.Bomb;
 import nangorblast.bomb.Explosion;
+import nangorblast.enemy.Enemy;
+import nangorblast.enemy.EnemyFactory;
+import nangorblast.enemy.boss.Boss;
 import nangorblast.map.Map;
 import nangorblast.player.Player;
+import nangorblast.powerup.PowerUp;
+import nangorblast.powerup.PowerUpFactory;
+import nangorblast.powerup.PowerUpType;
 
 /**
  * Pusat state permainan (F00.1). Restart = membangun ulang lewat initialize().
@@ -24,6 +32,7 @@ public class GameWorld implements Updatable {
     public static final double GAME_DURATION = 300.0;
 
     private final Path mapPath;
+    private final RandomGenerator random = new Random();
     private Map currentMap;
     private Player player;
     private Score score = new Score();
@@ -54,8 +63,17 @@ public class GameWorld implements Updatable {
         entities.clear();
         timer = GAME_DURATION;
         gameState = GameState.PLAYING;
+
+        // Spawn 5 Normal Enemy + Boss Leviathan
+        for (Enemy enemy : EnemyFactory.createAll(this, currentMap)) {
+            entities.add(enemy);
+        }
+
+        // Spawn 1 Remote Detonator yang dijamin terjangkau (F06.3)
+        PowerUpFactory.findGuaranteedRemoteTile(currentMap)
+                .ifPresent(pos -> entities.add(PowerUpFactory.create(PowerUpType.REMOTE_DETONATOR, pos)));
+
         refreshMapOccupancy();
-        // TODO(P3): Buat Enemy/Boss dari metadata spawn Map.
     }
 
     /** F00.4: Restart mengembalikan seluruh state permainan ke kondisi awal. */
@@ -115,9 +133,10 @@ public class GameWorld implements Updatable {
                 && player.getPosition().equals(currentMap.getExitPosition());
     }
 
-    /** TODO(P3): kembalikan true bila seluruh Enemy & Boss sudah dikalahkan (F09.4). */
+    /** Mengembalikan true bila seluruh Normal Enemy & Boss sudah dikalahkan (F09.4). */
     public boolean allBossesDefeated() {
-        return false;
+        return entities.snapshot().stream()
+                .noneMatch(entity -> entity instanceof Enemy && entity.isActive());
     }
 
     // ------------------------------------------------------------ untuk P2/P3/P4
@@ -193,9 +212,12 @@ public class GameWorld implements Updatable {
         if (player.getLives() > 0 && !player.isRespawning()) {
             positions.add(player.getPosition());
         }
-        // TODO(P3): Sertakan Enemy/Boss aktif sebagai penghuni Gate; bukan Power-Up atau Explosion.
+        // Sertakan Enemy/Boss dan Bomb aktif sebagai penghuni Gate; bukan Power-Up atau Explosion.
         for (GameEntity entity : entities.snapshot()) {
-            if (entity instanceof Bomb && entity.isActive()) {
+            if (!entity.isActive()) {
+                continue;
+            }
+            if (entity instanceof Bomb || entity instanceof Enemy) {
                 positions.add(entity.getPosition());
             }
         }
@@ -203,15 +225,23 @@ public class GameWorld implements Updatable {
     }
 
     private void updateInteractions() {
-        // TODO(P3): Hubungkan damage Enemy/Boss dengan Explosion.
         List<Bomb> bombs = new ArrayList<>();
         List<Explosion> explosions = new ArrayList<>();
+        List<Enemy> enemies = new ArrayList<>();
+        List<PowerUp> powerUps = new ArrayList<>();
 
         for (GameEntity entity : entities.snapshot()) {
-            if (entity instanceof Bomb bomb && bomb.isActive()) {
+            if (!entity.isActive()) {
+                continue;
+            }
+            if (entity instanceof Bomb bomb) {
                 bombs.add(bomb);
-            } else if (entity instanceof Explosion explosion && explosion.isActive()) {
+            } else if (entity instanceof Explosion explosion) {
                 explosions.add(explosion);
+            } else if (entity instanceof Enemy enemy) {
+                enemies.add(enemy);
+            } else if (entity instanceof PowerUp powerUp) {
+                powerUps.add(powerUp);
             }
         }
 
@@ -227,7 +257,7 @@ public class GameWorld implements Updatable {
             }
         }
 
-        // bom ikut meledak bila terkena ledakan bom lain.
+        // Bom ikut meledak bila terkena ledakan bom lain.
         while (!pending.isEmpty()) {
             Bomb bomb = pending.removeFirst();
             Explosion explosion = bomb.detonate();
@@ -249,9 +279,38 @@ public class GameWorld implements Updatable {
             }
         }
 
+        // Munculkan Power-Up dari DestructibleBlock yang baru hancur
+        for (Position dropPos : currentMap.collectPowerUpDrops()) {
+            addEntity(PowerUpFactory.createRandom(dropPos, random));
+        }
+
+        // Efek ledakan ke Player, Normal Enemy, dan Boss
         for (Explosion explosion : explosions) {
             if (explosion.hits(player.getPosition())) {
                 player.takeDamage(explosion.getDamageActivation(), this);
+            }
+            for (Enemy enemy : enemies) {
+                if (enemy.isActive() && explosion.hits(enemy.getPosition())) {
+                    int damage = (enemy instanceof Boss) ? explosion.getBossDamage() : 1;
+                    if (enemy.takeHit(explosion, damage) && enemy.isDefeated()) {
+                        addScore(enemy.getScoreValue());
+                    }
+                }
+            }
+        }
+
+        // Kontak Player dengan Enemy/Boss dan pengambilan Power-Up
+        if (player.getLives() > 0 && !player.isRespawning()) {
+            Position playerPos = player.getPosition();
+            for (Enemy enemy : enemies) {
+                if (enemy.isActive() && enemy.getPosition().equals(playerPos)) {
+                    enemy.onContact(player);
+                }
+            }
+            for (PowerUp powerUp : powerUps) {
+                if (powerUp.isActive() && powerUp.getPosition().equals(playerPos)) {
+                    powerUp.collect(player);
+                }
             }
         }
     }

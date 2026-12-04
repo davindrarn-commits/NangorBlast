@@ -80,7 +80,7 @@ public abstract class Enemy implements GameEntity, Updatable {
         }
         Position next = position.translate(dir);
         if (!canEnter(next)) {
-            moveProgress = 1.0; // tunggu di tempat, coba lagi update berikutnya
+            moveProgress = 0.4; // tunggu di tempat, coba lagi update berikutnya
             return false;
         }
         moveProgress -= 1.0;
