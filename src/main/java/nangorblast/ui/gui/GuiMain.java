@@ -107,7 +107,7 @@ public class GuiMain {
         root.requestFocusInWindow();
     }
 
-    private JPanel buildKeyCard() {
+	private JPanel buildKeyCard() {
         JPanel card = createCardPanel("TOMBOL KONTROL");
         String[][] bindings = {
             {"WASD / PANAH", "Bergerak (lambat 50% di air)"},
@@ -115,13 +115,14 @@ public class GuiMain {
             {"E", "Detonasi semua Remote Bomb"},
             {"1 / 2 / 3", "Ganti Normal / Pumped / Remote"},
             {"P / C", "Jeda / Lanjut permainan"},
-            {"R / Q", "Restart / Menu (Jeda & Game Over)"}
+            {"R / Q", "Restart / Menu (Jeda & Over)"}
         };
 
         for (String[] row : bindings) {
             JPanel line = new JPanel(new BorderLayout(10, 0));
             line.setOpaque(false);
-            line.setMaximumSize(new Dimension(340, 32));
+            line.setAlignmentX(Component.LEFT_ALIGNMENT);
+            line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
 
             JLabel keyBadge = new JLabel(row[0], SwingConstants.CENTER);
             keyBadge.setFont(assets.titleFont(8f));
@@ -135,7 +136,7 @@ public class GuiMain {
             keyBadge.setPreferredSize(new Dimension(118, 26));
 
             JLabel desc = new JLabel(row[1]);
-            desc.setFont(assets.bodyFont(20f));
+            desc.setFont(assets.bodyFont(18f));
             desc.setForeground(new Color(226, 232, 240));
 
             line.add(keyBadge, BorderLayout.WEST);
@@ -181,11 +182,11 @@ public class GuiMain {
         return card;
     }
 
-    private JPanel createSpriteRow(String assetKey, String text) {
+	private JPanel createSpriteRow(String assetKey, String text) {
         JPanel row = new JPanel(new BorderLayout(10, 0));
         row.setOpaque(false);
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
-        row.setMaximumSize(new Dimension(340, 32));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
 
         BufferedImage img = assets.get(assetKey);
         JLabel iconLabel = new JLabel();
@@ -194,7 +195,7 @@ public class GuiMain {
         }
 
         JLabel desc = new JLabel(text);
-        desc.setFont(assets.bodyFont(20f));
+        desc.setFont(assets.bodyFont(18f));
         desc.setForeground(new Color(226, 232, 240));
 
         row.add(iconLabel, BorderLayout.WEST);
