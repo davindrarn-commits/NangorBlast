@@ -1,5 +1,23 @@
 package nangorblast.ui.gui;
 
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Composite;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+
+import javax.swing.JPanel;
+
 import nangorblast.bomb.Bomb;
 import nangorblast.bomb.BombType;
 import nangorblast.bomb.Explosion;
@@ -17,16 +35,6 @@ import nangorblast.map.Map;
 import nangorblast.player.Player;
 import nangorblast.powerup.PowerUp;
 import nangorblast.ui.Renderer;
-
-import javax.swing.JPanel;
-import java.awt.*;
-import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Locale;
 
 public class GamePanel extends JPanel implements Renderer {
     public static final int TILE_SIZE = 48;

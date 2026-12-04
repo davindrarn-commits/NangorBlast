@@ -86,7 +86,7 @@ public class GuiMain {
                 "START GAME", e -> startGame());
 
         JButton btnHelp = createButton(
-                "HOW TO PLAY", e -> showHowToPlay());
+                "HOW TO PLAY", e -> showControls());
 
         JButton btnExit = createButton(
                 "EXIT", e -> System.exit(0));
@@ -146,37 +146,6 @@ public class GuiMain {
     }
 
     // =========================
-    // HOW TO PLAY IMAGE
-    // =========================
-
-    private void showHowToPlay() {
-        BackgroundPanel help =
-                new BackgroundPanel(assets.get("how_to_play.png"));
-
-        JPanel actions = new JPanel();
-        actions.setLayout(new BoxLayout(actions, BoxLayout.Y_AXIS));
-        actions.setOpaque(false);
-
-        JButton btnDetails = createButton(
-                "DETAIL KONTROL", e -> showControls());
-
-        JButton btnBack = createButton(
-                "KEMBALI", e -> showMenu());
-
-        actions.add(btnDetails);
-        actions.add(Box.createVerticalStrut(8));
-        actions.add(btnBack);
-
-        actions.setPreferredSize(new Dimension(180, 80));
-
-        help.setOverlay(actions, 0.91f);
-
-        frame.setContentPane(help);
-        frame.pack();
-        frame.setLocationRelativeTo(null);
-    }
-
-    // =========================
     // CONTROLS & CARA BERMAIN
     // FITUR LAMA DARI GITHUB
     // =========================
@@ -215,13 +184,13 @@ public class GuiMain {
         bottom.setOpaque(false);
 
         JButton btnBack = createPixelButton(
-                "KEMBALI", e -> showHowToPlay());
+                "KEMBALI", e -> showMenu());
 
         bottom.add(btnBack);
         root.add(bottom, BorderLayout.SOUTH);
 
         root.registerKeyboardAction(
-                e -> showHowToPlay(),
+                e -> showMenu(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW
         );

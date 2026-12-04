@@ -49,8 +49,8 @@ public class AssetManager {
             "exit.png", "explosion.png", "floor.png",
             "gate_closed.png", "gate_open.png", "logo.png",
 
-            // Cover dan panduan permainan
-            "title_screen.png", "how_to_play.png",
+            
+            "title_screen.png",
 
             "powerUp_bomb.png", "powerUp_fire.png", "powerUp_heart.png",
             "powerUp_remote.png", "powerUp_speed.png",
