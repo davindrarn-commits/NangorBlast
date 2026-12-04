@@ -6,11 +6,6 @@ repositories {
     mavenCentral()
 }
 
-dependencies {
-    // Input keyboard real-time (tanpa Enter) dan kontrol terminal
-    implementation 'org.jline:jline:3.26.3'
-}
-
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
