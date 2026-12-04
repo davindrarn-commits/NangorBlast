@@ -11,16 +11,13 @@ else
   APP    := ./build/install/NangorBlast/bin/NangorBlast
 endif
 
-.PHONY: build run run-gui clean
+.PHONY: build run clean
 
 build:
 	$(GRADLE) installDist
 
 run: build
 	$(APP)
-
-run-gui: build
-	$(APP) --gui
 
 clean:
 	$(GRADLE) clean
