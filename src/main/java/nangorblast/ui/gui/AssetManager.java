@@ -3,20 +3,42 @@ package nangorblast.ui.gui;
 import nangorblast.core.Direction;
 
 import javax.imageio.ImageIO;
+import java.awt.Font;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 
 public class AssetManager {
     private final Path root;
     private final Map<String, BufferedImage> cache = new HashMap<>();
+    private final Font baseTitleFont;
+    private final Font baseBodyFont;
 
     public AssetManager(Path assetRoot) {
         this.root = assetRoot;
         preloadAll();
+        this.baseTitleFont = loadBaseFont("fonts/PressStart2P-Regular.ttf");
+        this.baseBodyFont = loadBaseFont("fonts/VT323-Regular.ttf");
+    }
+
+    private Font loadBaseFont(String relPath) {
+        try {
+            File fontFile = root.resolve(relPath).toFile();
+            return Font.createFont(Font.TRUETYPE_FONT, fontFile);
+        } catch (Exception e) {
+            return new Font("Monospaced", Font.BOLD, 12);
+        }
+    }
+
+    public Font titleFont(float size) {
+        return baseTitleFont.deriveFont(Font.PLAIN, size);
+    }
+
+    public Font bodyFont(float size) {
+        return baseBodyFont.deriveFont(Font.PLAIN, size);
     }
 
     private void preloadAll() {
@@ -55,7 +77,7 @@ public class AssetManager {
     }
 
     public BufferedImage getPlayerSprite(Direction dir, int stepFrame) {
-        String d = dir.name().toLowerCase(); // up, down, left, right
+        String d = dir.name().toLowerCase();
         return switch (stepFrame) {
             case 1 -> get("player/player_" + d + "_left.png");
             case 2 -> get("player/player_" + d + "_right.png");

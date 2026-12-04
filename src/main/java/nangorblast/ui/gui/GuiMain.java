@@ -5,13 +5,18 @@ import nangorblast.core.GameWorld;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class GuiMain {
     private static final String DEFAULT_MAP = "config/blue_resort.txt";
+    private static final Color BG_DARK = new Color(15, 23, 42);
+    private static final Color CARD_BG = new Color(30, 41, 59);
+    private static final Color BORDER_ACCENT = new Color(56, 189, 248);
 
     private final JFrame frame;
     private final AssetManager assets;
@@ -41,22 +46,22 @@ public class GuiMain {
     private void showMenu() {
         JPanel menu = new JPanel();
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
-        menu.setBackground(new Color(15, 23, 42));
-        menu.setBorder(BorderFactory.createEmptyBorder(30, 60, 30, 60));
+        menu.setBackground(BG_DARK);
+        menu.setBorder(BorderFactory.createEmptyBorder(32, 64, 32, 64));
 
         Image logoScaled = assets.get("logo.png").getScaledInstance(340, -1, Image.SCALE_SMOOTH);
         JLabel logoLabel = new JLabel(new ImageIcon(logoScaled));
         logoLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JButton btnStart = createButton("Start Game", e -> startGame());
-        JButton btnHelp = createButton("How to Play", e -> showHowToPlay());
-        JButton btnExit = createButton("Exit", e -> System.exit(0));
+        JButton btnStart = createPixelButton("START GAME", e -> startGame());
+        JButton btnControls = createPixelButton("HOW TO PLAY", e -> showControls());
+        JButton btnExit = createPixelButton("EXIT", e -> System.exit(0));
 
         menu.add(logoLabel);
-        menu.add(Box.createVerticalStrut(24));
+        menu.add(Box.createVerticalStrut(28));
         menu.add(btnStart);
         menu.add(Box.createVerticalStrut(12));
-        menu.add(btnHelp);
+        menu.add(btnControls);
         menu.add(Box.createVerticalStrut(12));
         menu.add(btnExit);
 
@@ -65,27 +70,152 @@ public class GuiMain {
         frame.setLocationRelativeTo(null);
     }
 
-    private JButton createButton(String text, java.awt.event.ActionListener action) {
-        JButton btn = new JButton(text);
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.setMaximumSize(new Dimension(220, 42));
-        btn.setFont(new Font("SansSerif", Font.BOLD, 16));
-        btn.setFocusPainted(false);
-        btn.addActionListener(action);
-        return btn;
+    /** Layar Controls custom menggantikan JOptionPane. */
+    private void showControls() {
+        JPanel root = new JPanel(new BorderLayout(0, 16));
+        root.setBackground(BG_DARK);
+        root.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+
+        // Judul atas
+        JLabel header = new JLabel("CONTROLS & CARA BERMAIN", SwingConstants.CENTER);
+        header.setFont(assets.titleFont(16f));
+        header.setForeground(BORDER_ACCENT);
+        root.add(header, BorderLayout.NORTH);
+
+        // Isi tengah: 2 kartu (Kiri: Tombol Kontrol, Kanan: Jenis Bom & Objektif)
+        JPanel content = new JPanel(new GridLayout(1, 2, 16, 0));
+        content.setOpaque(false);
+        content.add(buildKeyCard());
+        content.add(buildMechanicCard());
+        root.add(content, BorderLayout.CENTER);
+
+        // Tombol Kembali di bawah
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        bottom.setOpaque(false);
+        JButton btnBack = createPixelButton("KEMBALI", e -> showMenu());
+        bottom.add(btnBack);
+        root.add(bottom, BorderLayout.SOUTH);
+
+        // Tekan ESC juga bisa kembali ke menu
+        root.registerKeyboardAction(e -> showMenu(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+        frame.setContentPane(root);
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        root.requestFocusInWindow();
     }
 
-    private void showHowToPlay() {
-        JOptionPane.showMessageDialog(frame, """
-                Tujuan: Kalahkan seluruh musuh & Boss, lalu capai pintu keluar (X).
+	private JPanel buildKeyCard() {
+        JPanel card = createCardPanel("TOMBOL KONTROL");
+        String[][] bindings = {
+            {"WASD / PANAH", "Bergerak (lambat 50% di air)"},
+            {"SPASI", "Pasang bom aktif"},
+            {"E", "Detonasi semua Remote Bomb"},
+            {"1 / 2 / 3", "Ganti Normal / Pumped / Remote"},
+            {"P / C", "Jeda / Lanjut permainan"},
+            {"R / Q", "Restart / Menu (Jeda & Over)"}
+        };
 
-                WASD / Panah : Bergerak
-                Spasi        : Pasang Bomb
-                E            : Detonasi Remote Bomb
-                1 / 2 / 3    : Pilih Normal / Pumped / Remote Bomb
-                P / C        : Jeda / Lanjut
-                R / Q        : Restart / Kembali ke Menu (saat jeda / game over)
-                """, "How to Play", JOptionPane.INFORMATION_MESSAGE);
+        for (String[] row : bindings) {
+            JPanel line = new JPanel(new BorderLayout(10, 0));
+            line.setOpaque(false);
+            line.setAlignmentX(Component.LEFT_ALIGNMENT);
+            line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+
+            JLabel keyBadge = new JLabel(row[0], SwingConstants.CENTER);
+            keyBadge.setFont(assets.titleFont(8f));
+            keyBadge.setForeground(new Color(250, 204, 21));
+            keyBadge.setOpaque(true);
+            keyBadge.setBackground(BG_DARK);
+            keyBadge.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(71, 85, 105)),
+                    BorderFactory.createEmptyBorder(5, 8, 5, 8)
+            ));
+            keyBadge.setPreferredSize(new Dimension(118, 26));
+
+            JLabel desc = new JLabel(row[1]);
+            desc.setFont(assets.bodyFont(18f));
+            desc.setForeground(new Color(226, 232, 240));
+
+            line.add(keyBadge, BorderLayout.WEST);
+            line.add(desc, BorderLayout.CENTER);
+            card.add(line);
+            card.add(Box.createVerticalStrut(8));
+        }
+        return card;
+    }
+
+    private JPanel buildMechanicCard() {
+        JPanel card = createCardPanel("BOM & OBJEKTIF");
+
+        card.add(createSpriteRow("bomb_normal.png", "[1] Normal Bomb: Ledakan standar."));
+        card.add(Box.createVerticalStrut(8));
+        card.add(createSpriteRow("bomb_pumped.png", "[2] Pumped Bomb: Jangkauan +1 tile."));
+        card.add(Box.createVerticalStrut(8));
+        card.add(createSpriteRow("bomb_remote.png", "[3] Remote Bomb: Ledakkan pakai [E]."));
+        card.add(Box.createVerticalStrut(8));
+        card.add(createSpriteRow("bos/leviathan.png", "Serang Boss saat berkedip kuning!"));
+        card.add(Box.createVerticalStrut(8));
+        card.add(createSpriteRow("exit.png", "Kalahkan semua musuh, lalu ke Exit."));
+
+        return card;
+    }
+
+    private JPanel createCardPanel(String sectionTitle) {
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(CARD_BG);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(51, 65, 85), 2),
+                BorderFactory.createEmptyBorder(14, 16, 14, 16)
+        ));
+
+        JLabel title = new JLabel(sectionTitle);
+        title.setFont(assets.titleFont(10f));
+        title.setForeground(Color.WHITE);
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        card.add(title);
+        card.add(Box.createVerticalStrut(12));
+        return card;
+    }
+
+	private JPanel createSpriteRow(String assetKey, String text) {
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+
+        BufferedImage img = assets.get(assetKey);
+        JLabel iconLabel = new JLabel();
+        if (img != null) {
+            iconLabel.setIcon(new ImageIcon(img.getScaledInstance(26, 26, Image.SCALE_DEFAULT)));
+        }
+
+        JLabel desc = new JLabel(text);
+        desc.setFont(assets.bodyFont(18f));
+        desc.setForeground(new Color(226, 232, 240));
+
+        row.add(iconLabel, BorderLayout.WEST);
+        row.add(desc, BorderLayout.CENTER);
+        return row;
+    }
+
+    private JButton createPixelButton(String text, java.awt.event.ActionListener action) {
+        JButton btn = new JButton(text);
+        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        btn.setPreferredSize(new Dimension(240, 44));
+        btn.setMaximumSize(new Dimension(240, 44));
+        btn.setFont(assets.titleFont(12f));
+        btn.setForeground(Color.WHITE);
+        btn.setBackground(CARD_BG);
+        btn.setBorder(BorderFactory.createLineBorder(BORDER_ACCENT, 2));
+        btn.setFocusPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.addActionListener(action);
+        return btn;
     }
 
     private void startGame() {

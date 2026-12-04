@@ -31,7 +31,7 @@ import java.util.Locale;
 public class GamePanel extends JPanel implements Renderer {
     public static final int TILE_SIZE = 48;
     private static final int HUD_HEIGHT = 54;
-    private static final int FOOTER_HEIGHT = 36;
+    private static final int FOOTER_HEIGHT = 34;
     private static final long WATER_TRAIL_DURATION_MS = 450L;
 
     private final AssetManager assets;
@@ -40,10 +40,24 @@ public class GamePanel extends JPanel implements Renderer {
     private final java.util.Map<Object, Direction> enemyFacing = new IdentityHashMap<>();
     private final java.util.Map<Position, Long> waterTrailTimestamps = new HashMap<>();
 
+    private final Font hudFont;
+    private final Font widgetTitleFont;
+    private final Font widgetDetailFont;
+    private final Font footerFont;
+    private final Font overlayTitleFont;
+    private final Font overlayHintFont;
+
     private volatile GameWorld currentWorld;
 
     public GamePanel(AssetManager assets, int mapWidth, int mapHeight) {
         this.assets = assets;
+        this.hudFont = assets.titleFont(10f);
+        this.widgetTitleFont = assets.titleFont(8f);
+        this.widgetDetailFont = assets.bodyFont(18f);
+        this.footerFont = assets.bodyFont(20f);
+        this.overlayTitleFont = assets.titleFont(20f);
+        this.overlayHintFont = assets.bodyFont(22f);
+
         setPreferredSize(new Dimension(
                 mapWidth * TILE_SIZE,
                 mapHeight * TILE_SIZE + HUD_HEIGHT + FOOTER_HEIGHT
@@ -68,9 +82,8 @@ public class GamePanel extends JPanel implements Renderer {
         long now = System.currentTimeMillis();
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
 
-        // Pisahkan snapshot entitas sekali per frame
         List<Bomb> bombs = new ArrayList<>();
         List<Explosion> explosions = new ArrayList<>();
         List<PowerUp> powerUps = new ArrayList<>();
@@ -108,15 +121,15 @@ public class GamePanel extends JPanel implements Renderer {
         drawTopHud(g2, world);
 
         g2.translate(0, HUD_HEIGHT);
-        drawMapBase(g2, world.getCurrentMap());                // Layer 1: Lantai, air, blok, gate, switch, exit
-        drawWaterTrails(g2, now);                              // Layer 2: Jejak air biru yang perlahan memudar
-        drawBossWarnings(g2, bosses, now);                     // Layer 3: Telegraph warning.png berkedip
-        drawPowerUps(g2, powerUps, now);                       // Layer 4: Item Power-Up
-        drawBombs(g2, bombs, now);                             // Layer 5: Bom berdenyut
-        drawEnemies(g2, enemies, now);                         // Layer 6: Musuh biasa & Boss (+ floating HP bar)
-        drawPlayer(g2, world.getPlayer(), now);                // Layer 7: Player
-        drawBossAttacks(g2, bosses);                           // Layer 8: Serangan ombak + tile biru di bawahnya
-        drawExplosions(g2, world.getCurrentMap(), explosions); // Layer 9: Ledakan explosion.png
+        drawMapBase(g2, world.getCurrentMap());
+        drawWaterTrails(g2, now);
+        drawBossWarnings(g2, bosses, now);
+        drawPowerUps(g2, powerUps, now);
+        drawBombs(g2, bombs, now);
+        drawEnemies(g2, enemies, now);
+        drawPlayer(g2, world.getPlayer(), now);
+        drawBossAttacks(g2, bosses);
+        drawExplosions(g2, world.getCurrentMap(), explosions);
         g2.translate(0, -HUD_HEIGHT);
 
         drawBottomControls(g2);
@@ -124,7 +137,7 @@ public class GamePanel extends JPanel implements Renderer {
         g2.dispose();
     }
 
-    // ------------------------------------------------------------ Top HUD (Stats Kiri + Info Bom Kanan)
+    // ------------------------------------------------------------ Top HUD (Skor, Ikon Hati, Waktu + Widget Bom)
 
     private void drawTopHud(Graphics2D g2, GameWorld world) {
         g2.setColor(new Color(15, 23, 42));
@@ -133,14 +146,36 @@ public class GamePanel extends JPanel implements Renderer {
         g2.setColor(new Color(30, 41, 59));
         g2.drawLine(0, HUD_HEIGHT - 1, getWidth(), HUD_HEIGHT - 1);
 
-        int sec = world.getRemainingSeconds();
-        String stats = String.format("SKOR: %d   |   NYAWA: %d   |   WAKTU: %02d:%02d",
-                world.getScore().getValue(), world.getPlayer().getLives(), sec / 60, sec % 60);
-
+        g2.setFont(hudFont);
         g2.setColor(Color.WHITE);
-        g2.setFont(new Font("SansSerif", Font.BOLD, 14));
-        g2.drawString(stats, 16, 32);
+        int textY = 32;
+        int cursorX = 14;
 
+        // 1. Skor ringkas
+        String scoreText = String.format("SKOR %04d", world.getScore().getValue());
+        g2.drawString(scoreText, cursorX, textY);
+        cursorX += g2.getFontMetrics().stringWidth(scoreText) + 14;
+
+        // 2. Deretan ikon hati untuk nyawa
+        int lives = Math.max(0, world.getPlayer().getLives());
+        BufferedImage heartImg = assets.get("powerUp_heart.png");
+        int heartSize = 20;
+        int heartY = (HUD_HEIGHT - heartSize) / 2;
+        for (int i = 0; i < lives; i++) {
+            if (heartImg != null) {
+                g2.drawImage(heartImg, cursorX, heartY, heartSize, heartSize, null);
+            }
+            cursorX += heartSize + 3;
+        }
+        cursorX += 11;
+
+        // 3. Sisa waktu
+        int sec = world.getRemainingSeconds();
+        String timeText = String.format("%02d:%02d", sec / 60, sec % 60);
+        g2.setColor(sec <= 30 ? new Color(248, 113, 113) : new Color(226, 232, 240));
+        g2.drawString(timeText, cursorX, textY);
+
+        // 4. Kartu info bom aktif di pojok kanan atas
         drawActiveBombWidget(g2, world.getPlayer());
     }
 
@@ -156,55 +191,50 @@ public class GamePanel extends JPanel implements Renderer {
         switch (selected) {
             case PUMPED -> {
                 iconKey = "bomb_pumped.png";
-                title = "[2] PUMPED BOM";
-                detail = String.format("Slot: %d/%d  •  Range: %d (+1)",
+                title = "[2] PUMPED";
+                detail = String.format("Slot %d/%d • Range %d (+1)",
                         player.getActiveBombs(), player.getBombCapacity(), player.getBlastRange() + 1);
-                accentColor = new Color(251, 146, 60); // Oranye
+                accentColor = new Color(251, 146, 60);
             }
             case REMOTE -> {
                 iconKey = "bomb_remote.png";
                 if (remoteUnlocked) {
-                    title = "[3] REMOTE BOM";
-                    detail = String.format("Slot: %d/%d  •  [E] Detonasi",
+                    title = "[3] REMOTE";
+                    detail = String.format("Slot %d/%d • [E] Detonasi",
                             player.getActiveBombs(), player.getBombCapacity());
-                    accentColor = new Color(52, 211, 153); // Hijau emerald
+                    accentColor = new Color(52, 211, 153);
                 } else {
-                    title = "[3] REMOTE (TERKUNCI)";
-                    detail = "Ambil item Remote di map";
-                    accentColor = new Color(148, 163, 184); // Abu-abu
+                    title = "[3] TERKUNCI";
+                    detail = "Ambil item Remote dulu";
+                    accentColor = new Color(148, 163, 184);
                 }
             }
             default -> {
                 iconKey = "bomb_normal.png";
-                title = "[1] NORMAL BOM";
-                detail = String.format("Slot: %d/%d  •  Range: %d",
+                title = "[1] NORMAL";
+                detail = String.format("Slot %d/%d • Range %d",
                         player.getActiveBombs(), player.getBombCapacity(), player.getBlastRange());
-                accentColor = new Color(56, 189, 248); // Biru langit
+                accentColor = new Color(56, 189, 248);
             }
         }
 
-        Font titleFont = new Font("SansSerif", Font.BOLD, 12);
-        Font detailFont = new Font("SansSerif", Font.PLAIN, 11);
-
-        int titleW = g2.getFontMetrics(titleFont).stringWidth(title);
-        int detailW = g2.getFontMetrics(detailFont).stringWidth(detail);
+        int titleW = g2.getFontMetrics(widgetTitleFont).stringWidth(title);
+        int detailW = g2.getFontMetrics(widgetDetailFont).stringWidth(detail);
         int textBlockW = Math.max(titleW, detailW);
 
         int iconBoxSize = 32;
-        int padX = 10;
-        int gap = 9;
+        int padX = 9;
+        int gap = 8;
         int cardW = padX + iconBoxSize + gap + textBlockW + padX;
         int cardH = 40;
-        int cardX = getWidth() - cardW - 14;
+        int cardX = getWidth() - cardW - 12;
         int cardY = (HUD_HEIGHT - cardH) / 2;
 
-        // Kartu background pojok kanan atas
         g2.setColor(new Color(30, 41, 59));
-        g2.fillRoundRect(cardX, cardY, cardW, cardH, 10, 10);
+        g2.fillRoundRect(cardX, cardY, cardW, cardH, 8, 8);
         g2.setColor(accentColor);
-        g2.drawRoundRect(cardX, cardY, cardW, cardH, 10, 10);
+        g2.drawRoundRect(cardX, cardY, cardW, cardH, 8, 8);
 
-        // Kotak ikon bom
         int iconBoxX = cardX + padX;
         int iconBoxY = cardY + (cardH - iconBoxSize) / 2;
         g2.setColor(new Color(15, 23, 42));
@@ -220,18 +250,17 @@ public class GamePanel extends JPanel implements Renderer {
             g2.setComposite(prev);
         }
 
-        // Teks nama bom & spesifikasi
         int textX = iconBoxX + iconBoxSize + gap;
-        g2.setFont(titleFont);
+        g2.setFont(widgetTitleFont);
         g2.setColor(accentColor);
         g2.drawString(title, textX, cardY + 16);
 
-        g2.setFont(detailFont);
-        g2.setColor(new Color(203, 213, 225));
-        g2.drawString(detail, textX, cardY + 31);
+        g2.setFont(widgetDetailFont);
+        g2.setColor(new Color(226, 232, 240));
+        g2.drawString(detail, textX, cardY + 33);
     }
 
-    // ------------------------------------------------------------ Bottom Bar (Full Instruksi Input)
+    // ------------------------------------------------------------ Bottom Bar (4 Aksi Utama)
 
     private void drawBottomControls(Graphics2D g2) {
         int mapBottom = getHeight() - FOOTER_HEIGHT;
@@ -242,9 +271,9 @@ public class GamePanel extends JPanel implements Renderer {
         g2.setColor(new Color(30, 41, 59));
         g2.drawLine(0, mapBottom, getWidth(), mapBottom);
 
-        g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        g2.setFont(footerFont);
         g2.setColor(new Color(226, 232, 240));
-        String controls = "[WASD / Panah] Gerak    |    [Spasi] Pasang Bom    |    [E] Detonasi    |    [1/2/3] Ganti Bom    |    [P] Jeda";
+        String controls = "[Spasi] Pasang Bom   |   [E] Detonasi   |   [1/2/3] Ganti Bom   |   [P] Jeda";
         drawCentered(g2, controls, mapBottom + 23);
     }
 
@@ -279,7 +308,6 @@ public class GamePanel extends JPanel implements Renderer {
         }
     }
 
-    /** Jejak tile biru air yang perlahan memudar setelah ombak/serangan boss lewat. */
     private void drawWaterTrails(Graphics2D g2, long now) {
         if (waterTrailTimestamps.isEmpty()) return;
 
@@ -325,7 +353,6 @@ public class GamePanel extends JPanel implements Renderer {
         g2.setComposite(prev);
     }
 
-    /** Tile biru air menempel di bawah asset wave.png pada posisi aktif serangan boss. */
     private void drawBossAttacks(Graphics2D g2, List<Boss> bosses) {
         if (bosses.isEmpty()) return;
 
@@ -424,7 +451,6 @@ public class GamePanel extends JPanel implements Renderer {
         }
     }
 
-    /** Floating HP bar tepat di atas sprite Boss. */
     private void drawFloatingBossHpBar(Graphics2D g2, Boss boss) {
         Position pos = boss.getPosition();
         int barW = TILE_SIZE - 4;
@@ -490,7 +516,7 @@ public class GamePanel extends JPanel implements Renderer {
         GameState state = world.getGameState();
         if (state == GameState.PLAYING) return;
 
-        g2.setColor(new Color(0, 0, 0, 175));
+        g2.setColor(new Color(0, 0, 0, 180));
         g2.fillRect(0, 0, getWidth(), getHeight());
 
         String title;
@@ -499,7 +525,7 @@ public class GamePanel extends JPanel implements Renderer {
             title = "JEDA";
             hint = "[C] Lanjut   |   [R] Restart   |   [Q] Menu";
         } else if (state == GameState.WIN) {
-            title = "MENANG! Skor Akhir: " + world.getScore().getValue();
+            title = "MENANG! SKOR " + world.getScore().getValue();
             hint = "[R] Restart   |   [Q] Menu";
         } else {
             title = "KALAH";
@@ -507,9 +533,9 @@ public class GamePanel extends JPanel implements Renderer {
         }
 
         g2.setColor(Color.WHITE);
-        g2.setFont(new Font("SansSerif", Font.BOLD, 30));
+        g2.setFont(overlayTitleFont);
         drawCentered(g2, title, getHeight() / 2 - 14);
-        g2.setFont(new Font("SansSerif", Font.PLAIN, 16));
+        g2.setFont(overlayHintFont);
         drawCentered(g2, hint, getHeight() / 2 + 24);
     }
 
