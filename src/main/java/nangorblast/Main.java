@@ -12,12 +12,21 @@ import org.jline.terminal.TerminalBuilder;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Main {
     private static final String DEFAULT_MAP = "config/blue_resort.txt";
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equalsIgnoreCase("--gui")) {
+            String[] guiArgs = args.length > 1
+                    ? Arrays.copyOfRange(args, 1, args.length)
+                    : new String[]{DEFAULT_MAP};
+            nangorblast.ui.gui.GuiMain.main(guiArgs);
+            return;
+        }
+
         Path mapPath = Path.of(args.length > 0 ? args[0] : DEFAULT_MAP);
 
         // Terminal dibuat SEKALI di sini, lalu dipakai bersama (menu, input, renderer).

@@ -1,0 +1,520 @@
+package nangorblast.ui.gui;
+
+import nangorblast.bomb.Bomb;
+import nangorblast.bomb.BombType;
+import nangorblast.bomb.Explosion;
+import nangorblast.bomb.PumpedBomb;
+import nangorblast.bomb.RemoteBomb;
+import nangorblast.core.Direction;
+import nangorblast.core.GameEntity;
+import nangorblast.core.GameState;
+import nangorblast.core.GameWorld;
+import nangorblast.core.Position;
+import nangorblast.enemy.Enemy;
+import nangorblast.enemy.boss.Boss;
+import nangorblast.enemy.boss.BossState;
+import nangorblast.map.Map;
+import nangorblast.player.Player;
+import nangorblast.powerup.PowerUp;
+import nangorblast.ui.Renderer;
+
+import javax.swing.JPanel;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+
+public class GamePanel extends JPanel implements Renderer {
+    public static final int TILE_SIZE = 48;
+    private static final int HUD_HEIGHT = 54;
+    private static final int FOOTER_HEIGHT = 36;
+    private static final long WATER_TRAIL_DURATION_MS = 450L;
+
+    private final AssetManager assets;
+    private final PlayerAnimator playerAnimator = new PlayerAnimator();
+    private final java.util.Map<Object, Position> enemyPrevPos = new IdentityHashMap<>();
+    private final java.util.Map<Object, Direction> enemyFacing = new IdentityHashMap<>();
+    private final java.util.Map<Position, Long> waterTrailTimestamps = new HashMap<>();
+
+    private volatile GameWorld currentWorld;
+
+    public GamePanel(AssetManager assets, int mapWidth, int mapHeight) {
+        this.assets = assets;
+        setPreferredSize(new Dimension(
+                mapWidth * TILE_SIZE,
+                mapHeight * TILE_SIZE + HUD_HEIGHT + FOOTER_HEIGHT
+        ));
+        setBackground(new Color(15, 23, 42));
+        setDoubleBuffered(true);
+        setFocusable(true);
+    }
+
+    @Override
+    public void render(GameWorld world) {
+        this.currentWorld = world;
+        repaint();
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        GameWorld world = this.currentWorld;
+        if (world == null || world.getCurrentMap() == null) return;
+
+        long now = System.currentTimeMillis();
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+        // Pisahkan snapshot entitas sekali per frame
+        List<Bomb> bombs = new ArrayList<>();
+        List<Explosion> explosions = new ArrayList<>();
+        List<PowerUp> powerUps = new ArrayList<>();
+        List<Enemy> enemies = new ArrayList<>();
+        List<Boss> bosses = new ArrayList<>();
+
+        for (GameEntity entity : world.getEntities()) {
+            if (!entity.isActive()) continue;
+            if (entity instanceof Bomb b) {
+                bombs.add(b);
+            } else if (entity instanceof Explosion ex) {
+                explosions.add(ex);
+            } else if (entity instanceof PowerUp pu) {
+                powerUps.add(pu);
+            } else if (entity instanceof Boss boss) {
+                bosses.add(boss);
+                enemies.add(boss);
+            } else if (entity instanceof Enemy enemy) {
+                enemies.add(enemy);
+            }
+        }
+
+        if (bosses.isEmpty()) {
+            waterTrailTimestamps.clear();
+        } else {
+            for (Boss boss : bosses) {
+                if (boss.getState() == BossState.ATTACKING) {
+                    for (Position p : boss.getActiveAttackTiles()) {
+                        waterTrailTimestamps.put(p, now);
+                    }
+                }
+            }
+        }
+
+        drawTopHud(g2, world);
+
+        g2.translate(0, HUD_HEIGHT);
+        drawMapBase(g2, world.getCurrentMap());                // Layer 1: Lantai, air, blok, gate, switch, exit
+        drawWaterTrails(g2, now);                              // Layer 2: Jejak air biru yang perlahan memudar
+        drawBossWarnings(g2, bosses, now);                     // Layer 3: Telegraph warning.png berkedip
+        drawPowerUps(g2, powerUps, now);                       // Layer 4: Item Power-Up
+        drawBombs(g2, bombs, now);                             // Layer 5: Bom berdenyut
+        drawEnemies(g2, enemies, now);                         // Layer 6: Musuh biasa & Boss (+ floating HP bar)
+        drawPlayer(g2, world.getPlayer(), now);                // Layer 7: Player
+        drawBossAttacks(g2, bosses);                           // Layer 8: Serangan ombak + tile biru di bawahnya
+        drawExplosions(g2, world.getCurrentMap(), explosions); // Layer 9: Ledakan explosion.png
+        g2.translate(0, -HUD_HEIGHT);
+
+        drawBottomControls(g2);
+        drawStateOverlay(g2, world);
+        g2.dispose();
+    }
+
+    // ------------------------------------------------------------ Top HUD (Stats Kiri + Info Bom Kanan)
+
+    private void drawTopHud(Graphics2D g2, GameWorld world) {
+        g2.setColor(new Color(15, 23, 42));
+        g2.fillRect(0, 0, getWidth(), HUD_HEIGHT);
+
+        g2.setColor(new Color(30, 41, 59));
+        g2.drawLine(0, HUD_HEIGHT - 1, getWidth(), HUD_HEIGHT - 1);
+
+        int sec = world.getRemainingSeconds();
+        String stats = String.format("SKOR: %d   |   NYAWA: %d   |   WAKTU: %02d:%02d",
+                world.getScore().getValue(), world.getPlayer().getLives(), sec / 60, sec % 60);
+
+        g2.setColor(Color.WHITE);
+        g2.setFont(new Font("SansSerif", Font.BOLD, 14));
+        g2.drawString(stats, 16, 32);
+
+        drawActiveBombWidget(g2, world.getPlayer());
+    }
+
+    private void drawActiveBombWidget(Graphics2D g2, Player player) {
+        BombType selected = player.getSelectedBombType();
+        boolean remoteUnlocked = player.isRemoteUnlocked();
+
+        String iconKey;
+        String title;
+        String detail;
+        Color accentColor;
+
+        switch (selected) {
+            case PUMPED -> {
+                iconKey = "bomb_pumped.png";
+                title = "[2] PUMPED BOM";
+                detail = String.format("Slot: %d/%d  •  Range: %d (+1)",
+                        player.getActiveBombs(), player.getBombCapacity(), player.getBlastRange() + 1);
+                accentColor = new Color(251, 146, 60); // Oranye
+            }
+            case REMOTE -> {
+                iconKey = "bomb_remote.png";
+                if (remoteUnlocked) {
+                    title = "[3] REMOTE BOM";
+                    detail = String.format("Slot: %d/%d  •  [E] Detonasi",
+                            player.getActiveBombs(), player.getBombCapacity());
+                    accentColor = new Color(52, 211, 153); // Hijau emerald
+                } else {
+                    title = "[3] REMOTE (TERKUNCI)";
+                    detail = "Ambil item Remote di map";
+                    accentColor = new Color(148, 163, 184); // Abu-abu
+                }
+            }
+            default -> {
+                iconKey = "bomb_normal.png";
+                title = "[1] NORMAL BOM";
+                detail = String.format("Slot: %d/%d  •  Range: %d",
+                        player.getActiveBombs(), player.getBombCapacity(), player.getBlastRange());
+                accentColor = new Color(56, 189, 248); // Biru langit
+            }
+        }
+
+        Font titleFont = new Font("SansSerif", Font.BOLD, 12);
+        Font detailFont = new Font("SansSerif", Font.PLAIN, 11);
+
+        int titleW = g2.getFontMetrics(titleFont).stringWidth(title);
+        int detailW = g2.getFontMetrics(detailFont).stringWidth(detail);
+        int textBlockW = Math.max(titleW, detailW);
+
+        int iconBoxSize = 32;
+        int padX = 10;
+        int gap = 9;
+        int cardW = padX + iconBoxSize + gap + textBlockW + padX;
+        int cardH = 40;
+        int cardX = getWidth() - cardW - 14;
+        int cardY = (HUD_HEIGHT - cardH) / 2;
+
+        // Kartu background pojok kanan atas
+        g2.setColor(new Color(30, 41, 59));
+        g2.fillRoundRect(cardX, cardY, cardW, cardH, 10, 10);
+        g2.setColor(accentColor);
+        g2.drawRoundRect(cardX, cardY, cardW, cardH, 10, 10);
+
+        // Kotak ikon bom
+        int iconBoxX = cardX + padX;
+        int iconBoxY = cardY + (cardH - iconBoxSize) / 2;
+        g2.setColor(new Color(15, 23, 42));
+        g2.fillRoundRect(iconBoxX, iconBoxY, iconBoxSize, iconBoxSize, 6, 6);
+
+        BufferedImage icon = assets.get(iconKey);
+        if (icon != null) {
+            Composite prev = g2.getComposite();
+            if (selected == BombType.REMOTE && !remoteUnlocked) {
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
+            }
+            g2.drawImage(icon, iconBoxX + 3, iconBoxY + 3, iconBoxSize - 6, iconBoxSize - 6, null);
+            g2.setComposite(prev);
+        }
+
+        // Teks nama bom & spesifikasi
+        int textX = iconBoxX + iconBoxSize + gap;
+        g2.setFont(titleFont);
+        g2.setColor(accentColor);
+        g2.drawString(title, textX, cardY + 16);
+
+        g2.setFont(detailFont);
+        g2.setColor(new Color(203, 213, 225));
+        g2.drawString(detail, textX, cardY + 31);
+    }
+
+    // ------------------------------------------------------------ Bottom Bar (Full Instruksi Input)
+
+    private void drawBottomControls(Graphics2D g2) {
+        int mapBottom = getHeight() - FOOTER_HEIGHT;
+
+        g2.setColor(new Color(15, 23, 42));
+        g2.fillRect(0, mapBottom, getWidth(), FOOTER_HEIGHT);
+
+        g2.setColor(new Color(30, 41, 59));
+        g2.drawLine(0, mapBottom, getWidth(), mapBottom);
+
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        g2.setColor(new Color(226, 232, 240));
+        String controls = "[WASD / Panah] Gerak    |    [Spasi] Pasang Bom    |    [E] Detonasi    |    [1/2/3] Ganti Bom    |    [P] Jeda";
+        drawCentered(g2, controls, mapBottom + 23);
+    }
+
+    // ------------------------------------------------------------ Layer Map & Serangan Air
+
+    private void drawMapBase(Graphics2D g2, Map map) {
+        for (int y = 0; y < map.getHeight(); y++) {
+            for (int x = 0; x < map.getWidth(); x++) {
+                Position p = new Position(x, y);
+                int px = x * TILE_SIZE;
+                int py = y * TILE_SIZE;
+                char sym = map.getSymbol(p);
+
+                BufferedImage base = (sym == 'W') ? assets.get("water_tile.png") : assets.get("floor.png");
+                if (base != null) {
+                    g2.drawImage(base, px, py, TILE_SIZE, TILE_SIZE, null);
+                }
+
+                BufferedImage tileImg = switch (sym) {
+                    case '#' -> assets.get("block_indestructible.png");
+                    case 'D' -> assets.get("block_destructible.png");
+                    case 'G' -> assets.get("gate_closed.png");
+                    case 'g' -> assets.get("gate_open.png");
+                    case 'S' -> assets.get("switch.png");
+                    case 'X' -> assets.get("exit.png");
+                    default -> null;
+                };
+                if (tileImg != null) {
+                    g2.drawImage(tileImg, px, py, TILE_SIZE, TILE_SIZE, null);
+                }
+            }
+        }
+    }
+
+    /** Jejak tile biru air yang perlahan memudar setelah ombak/serangan boss lewat. */
+    private void drawWaterTrails(Graphics2D g2, long now) {
+        if (waterTrailTimestamps.isEmpty()) return;
+
+        Iterator<java.util.Map.Entry<Position, Long>> it = waterTrailTimestamps.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<Position, Long> entry = it.next();
+            long age = now - entry.getValue();
+            if (age >= WATER_TRAIL_DURATION_MS) {
+                it.remove();
+                continue;
+            }
+
+            double fade = 1.0 - ((double) age / WATER_TRAIL_DURATION_MS);
+            Position p = entry.getKey();
+            int px = p.x() * TILE_SIZE;
+            int py = p.y() * TILE_SIZE;
+
+            int outerAlpha = (int) Math.round(150 * fade);
+            int innerAlpha = (int) Math.round(95 * fade);
+
+            g2.setColor(new Color(14, 165, 233, outerAlpha));
+            g2.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+            g2.setColor(new Color(186, 230, 253, innerAlpha));
+            g2.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+        }
+    }
+
+    private void drawBossWarnings(Graphics2D g2, List<Boss> bosses, long now) {
+        if (bosses.isEmpty()) return;
+
+        float alpha = (float) (0.50 + 0.45 * Math.abs(Math.sin(now / 120.0)));
+        Composite prev = g2.getComposite();
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+
+        BufferedImage warningImg = assets.get("warning.png");
+        for (Boss boss : bosses) {
+            if (boss.getState() != BossState.WARNING) continue;
+            for (Position p : boss.getWarningTiles()) {
+                drawAt(g2, warningImg, p);
+            }
+        }
+        g2.setComposite(prev);
+    }
+
+    /** Tile biru air menempel di bawah asset wave.png pada posisi aktif serangan boss. */
+    private void drawBossAttacks(Graphics2D g2, List<Boss> bosses) {
+        if (bosses.isEmpty()) return;
+
+        BufferedImage waveImg = assets.get("wave.png");
+        for (Boss boss : bosses) {
+            if (boss.getState() != BossState.ATTACKING) continue;
+            for (Position p : boss.getActiveAttackTiles()) {
+                int px = p.x() * TILE_SIZE;
+                int py = p.y() * TILE_SIZE;
+
+                g2.setColor(new Color(2, 132, 199, 185));
+                g2.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                g2.setColor(new Color(125, 211, 252, 190));
+                g2.drawRect(px + 1, py + 1, TILE_SIZE - 3, TILE_SIZE - 3);
+
+                if (waveImg != null) {
+                    g2.drawImage(waveImg, px, py, TILE_SIZE, TILE_SIZE, null);
+                }
+            }
+        }
+    }
+
+    private void drawExplosions(Graphics2D g2, Map map, List<Explosion> explosions) {
+        if (explosions.isEmpty()) return;
+
+        BufferedImage explosionImg = assets.get("explosion.png");
+        for (int y = 0; y < map.getHeight(); y++) {
+            for (int x = 0; x < map.getWidth(); x++) {
+                Position p = new Position(x, y);
+                for (Explosion ex : explosions) {
+                    if (ex.hits(p)) {
+                        drawAt(g2, explosionImg, p);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Layer PowerUp, Bom, Musuh, Player
+
+    private void drawPowerUps(Graphics2D g2, List<PowerUp> powerUps, long now) {
+        int bobOffset = (int) Math.round(Math.sin(now / 220.0) * 2.0);
+        for (PowerUp pu : powerUps) {
+            BufferedImage img = resolvePowerUpSprite(pu);
+            Position p = pu.getPosition();
+            if (img != null && p != null) {
+                g2.drawImage(img, p.x() * TILE_SIZE, p.y() * TILE_SIZE + bobOffset, TILE_SIZE, TILE_SIZE, null);
+            }
+        }
+    }
+
+    private BufferedImage resolvePowerUpSprite(PowerUp pu) {
+        String key = (pu.getType() + " " + pu.getClass().getSimpleName()).toUpperCase(Locale.ROOT);
+        if (key.contains("FIRE") || key.contains("FLAME") || key.contains("RANGE")) {
+            return assets.get("powerUp_fire.png");
+        }
+        if (key.contains("REMOTE")) {
+            return assets.get("powerUp_remote.png");
+        }
+        if (key.contains("SPEED") || key.contains("SHOE") || key.contains("BOOT")) {
+            return assets.get("powerUp_speed.png");
+        }
+        if (key.contains("HEART") || key.contains("LIFE") || key.contains("LIVE") || key.contains("HEALTH")) {
+            return assets.get("powerUp_heart.png");
+        }
+        return assets.get("powerUp_bomb.png");
+    }
+
+    private void drawBombs(Graphics2D g2, List<Bomb> bombs, long now) {
+        double pulse = 0.92 + 0.08 * Math.sin(now / 110.0);
+        for (Bomb b : bombs) {
+            BufferedImage img = (b instanceof RemoteBomb) ? assets.get("bomb_remote.png")
+                    : (b instanceof PumpedBomb) ? assets.get("bomb_pumped.png")
+                    : assets.get("bomb_normal.png");
+            drawScaledAt(g2, img, b.getPosition(), pulse);
+        }
+    }
+
+    private void drawEnemies(Graphics2D g2, List<Enemy> enemies, long now) {
+        boolean vulnPulse = (now / 140) % 2 == 0;
+
+        for (Enemy enemy : enemies) {
+            Position pos = enemy.getPosition();
+            if (enemy instanceof Boss boss) {
+                if (boss.isVulnerable() && vulnPulse) {
+                    g2.setColor(new Color(250, 204, 21, 105));
+                    g2.fillOval(pos.x() * TILE_SIZE + 2, pos.y() * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                }
+                drawAt(g2, assets.get("bos/leviathan.png"), pos);
+                drawFloatingBossHpBar(g2, boss);
+            } else {
+                Direction dir = trackDirection(enemy, pos);
+                drawAt(g2, assets.getEnemySprite(dir), pos);
+            }
+        }
+    }
+
+    /** Floating HP bar tepat di atas sprite Boss. */
+    private void drawFloatingBossHpBar(Graphics2D g2, Boss boss) {
+        Position pos = boss.getPosition();
+        int barW = TILE_SIZE - 4;
+        int barH = 7;
+        int bx = pos.x() * TILE_SIZE + 2;
+        int by = Math.max(2, pos.y() * TILE_SIZE - 10);
+
+        int maxHp = Math.max(1, boss.getMaxHealth());
+        int hp = Math.max(0, boss.getHealth());
+        double ratio = Math.min(1.0, (double) hp / maxHp);
+
+        g2.setColor(new Color(15, 23, 42, 230));
+        g2.fillRoundRect(bx - 1, by - 1, barW + 2, barH + 2, 4, 4);
+
+        g2.setColor(boss.isVulnerable() ? new Color(250, 204, 21) : new Color(239, 68, 68));
+        g2.fillRoundRect(bx, by, (int) Math.round(barW * ratio), barH, 3, 3);
+
+        g2.setColor(new Color(226, 232, 240, 200));
+        g2.drawRoundRect(bx - 1, by - 1, barW + 2, barH + 2, 4, 4);
+    }
+
+    private void drawPlayer(Graphics2D g2, Player player, long now) {
+        if (player.getLives() <= 0 || player.isRespawning()) {
+            return;
+        }
+        if (player.isInvulnerable() && (now / 100) % 2 == 0) {
+            return;
+        }
+        BufferedImage sprite = playerAnimator.resolve(player.getPosition(), player.getDirection(), assets);
+        drawAt(g2, sprite, player.getPosition());
+    }
+
+    // ------------------------------------------------------------ Helpers & Overlay
+
+    private Direction trackDirection(Object entity, Position current) {
+        Position prev = enemyPrevPos.put(entity, current);
+        Direction dir = enemyFacing.getOrDefault(entity, Direction.DOWN);
+        if (prev != null && !prev.equals(current)) {
+            int dx = current.x() - prev.x();
+            int dy = current.y() - prev.y();
+            if (dx < 0) dir = Direction.LEFT;
+            else if (dx > 0) dir = Direction.RIGHT;
+            else if (dy < 0) dir = Direction.UP;
+            else if (dy > 0) dir = Direction.DOWN;
+            enemyFacing.put(entity, dir);
+        }
+        return dir;
+    }
+
+    private void drawAt(Graphics2D g2, BufferedImage img, Position p) {
+        if (img == null || p == null) return;
+        g2.drawImage(img, p.x() * TILE_SIZE, p.y() * TILE_SIZE, TILE_SIZE, TILE_SIZE, null);
+    }
+
+    private void drawScaledAt(Graphics2D g2, BufferedImage img, Position p, double scale) {
+        if (img == null || p == null) return;
+        int size = (int) (TILE_SIZE * scale);
+        int offset = (TILE_SIZE - size) / 2;
+        g2.drawImage(img, p.x() * TILE_SIZE + offset, p.y() * TILE_SIZE + offset, size, size, null);
+    }
+
+    private void drawStateOverlay(Graphics2D g2, GameWorld world) {
+        GameState state = world.getGameState();
+        if (state == GameState.PLAYING) return;
+
+        g2.setColor(new Color(0, 0, 0, 175));
+        g2.fillRect(0, 0, getWidth(), getHeight());
+
+        String title;
+        String hint;
+        if (state == GameState.PAUSED) {
+            title = "JEDA";
+            hint = "[C] Lanjut   |   [R] Restart   |   [Q] Menu";
+        } else if (state == GameState.WIN) {
+            title = "MENANG! Skor Akhir: " + world.getScore().getValue();
+            hint = "[R] Restart   |   [Q] Menu";
+        } else {
+            title = "KALAH";
+            hint = "[R] Restart   |   [Q] Menu";
+        }
+
+        g2.setColor(Color.WHITE);
+        g2.setFont(new Font("SansSerif", Font.BOLD, 30));
+        drawCentered(g2, title, getHeight() / 2 - 14);
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 16));
+        drawCentered(g2, hint, getHeight() / 2 + 24);
+    }
+
+    private void drawCentered(Graphics2D g2, String text, int y) {
+        int x = (getWidth() - g2.getFontMetrics().stringWidth(text)) / 2;
+        g2.drawString(text, x, y);
+    }
+}
