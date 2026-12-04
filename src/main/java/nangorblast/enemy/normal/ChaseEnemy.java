@@ -15,7 +15,7 @@ import nangorblast.player.Player;
  */
 public class ChaseEnemy extends NormalEnemy {
     public static final int DETECTION_RANGE = 3;
-    public static final double CHASE_SPEED = 2.0; // tile per detik
+    public static final double CHASE_SPEED = 1.25; // tile per detik
 
     private ChaseState state = ChaseState.PATROL;
     private boolean returningToPatrol;

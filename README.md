@@ -1,61 +1,69 @@
 # Nangor Blast
 
-**Tugas Besar IF2010** 
-**Pemrograman Berorientasi Objek**  
-**Kelompok K1-D**  
+**Tugas Besar IF2010**
+**Pemrograman Berorientasi Objek**
+**Kelompok K1-D**
 
 ## Deskripsi Program
 
-**Nangor Blast** merupakan proyek permainan berbasis **Java** dengan konsep permainan berbasis grid yang terinspirasi dari Bomberman. Pemain menjelajahi map, menghindari dan mengalahkan musuh, memasang berbagai jenis bom, mengumpulkan power-up, serta mencapai pintu keluar sesuai ketentuan permainan.
+**Nangor Blast** merupakan permainan berbasis **Java** dengan konsep grid yang terinspirasi dari Bomberman. Pemain mengendalikan Deeper untuk menjelajahi map, menghindari dan mengalahkan musuh, memasang berbagai jenis bom, mengumpulkan power-up, lalu mencapai pintu keluar setelah seluruh musuh dan Boss dikalahkan.
 
-Kelompok K1-D mengimplementasikan **Map Type B (Blue Resort)**, dengan mekanisme lingkungan khusus berupa **Water Tile**, **Switch**, dan **Gate**. Water Tile memengaruhi kecepatan gerak pemain, sedangkan Switch mengubah kondisi Gate yang membuka atau menutup jalur.
+Kelompok K1-D mengimplementasikan **Map Type B (Blue Resort)** dengan Boss **Leviathan**. Mekanisme lingkungannya adalah **Water Tile**, **Switch**, dan **Gate**. Water Tile memperlambat gerak pemain 50%, sedangkan Switch membuka atau menutup seluruh Gate sekaligus.
 
-## Pembagian Tugas Milestone 1
+Antarmuka permainan berupa **GUI (Java Swing)** lengkap dengan sprite, HUD, animasi pemain, peringatan serangan Boss, dan bar health Boss.
+
+## Pembagian Tugas
 
 | Anggota | Tanggung jawab |
 | --- | --- |
-| **Olsen Danilson Sitohang** | Menyiapkan struktur awal pembagian tugas, scaffold repository (Gradle/Maven, Makefile, README awal), diagram **GameWorld, GameState, MainMenu, GameLoop, Score, InputHandler**, dan **Renderer**. |
-| **Davindra Rasya Nugroho** | Membuat repository GitHub, class diagram **Map** dan **Tile**, diagram mekanisme **Water Tile, Switch, Gate**, class diagram **Block** (3 jenis), diagram **MapValidator**. |
-| **Willhelmina Rachel Silalahi** | Membuat drive terpusat dan dokumen pembagian tugas, class diagram **Player**, abstract class **Bomb** dan turunannya (**NormalBomb, PumpedBomb, RemoteBomb**) serta **Explosion**, menentukan atribut, method, inheritance, dan relasi. |
-| **Muhammad Dhafin Faidhulhaq** | Class diagram **Normal Enemy** (patrol/chase), **Boss Leviathan** dan **Power-Up**, menentukan atribut, method, dan relasi antarkelas. |
-
-Hasil rancangan tiap modul akan digabung menjadi class diagram keseluruhan sistem untuk dokumentasi Milestone 1.
+| **Olsen Danilson Sitohang** | Struktur awal pembagian tugas, scaffold repository (Gradle, Makefile, README awal), **GameWorld, GameState, GameLoop, Score, Command/CommandSource**, dan **Renderer**. |
+| **Davindra Rasya Nugroho** | Repository GitHub, **Map**, mekanisme **Water Tile, Switch, Gate**, **Block** (Indestructible dan Destructible), dan **MapValidator**. |
+| **Willhelmina Rachel Silalahi** | Drive terpusat dan dokumen pembagian tugas, **Player**, **Bomb** beserta turunannya (**NormalBomb, PumpedBomb, RemoteBomb**), dan **Explosion**. |
+| **Muhammad Dhafin Faidhulhaq** | **Normal Enemy** (patrol/chase), **Boss Leviathan** beserta pola serangannya, dan **Power-Up**. |
 
 ## Daftar Fitur dan Status Pengerjaan
 
-| Fitur / Modul | Cakupan | Status implementasi |
+| Fitur / Modul | Cakupan | Status |
 | --- | --- | --- |
-| **F00 — Inisialisasi** | Pemuatan kondisi awal permainan dan restart | Direncanakan (M2) |
-| **F01 — Player** | Pergerakan, nyawa, dan kemampuan pemain | Direncanakan (M2) |
-| **F02 — Bomb** | Normal Bomb, Pumped Bomb, Remote Bomb | Direncanakan (M2) |
-| **F03 — Explosion** | Penyebaran ledakan, damage, dan chain reaction | Direncanakan (M2) |
-| **F04 — Block** | Indestructible, Destructible, Reinforced Block | Direncanakan (M2) |
-| **F05 — Enemy** | Normal Enemy (patrol/chase) dan Boss Leviathan | Direncanakan (M2) |
-| **F06 — Power-Up** | Peningkatan kemampuan pemain dan item | Direncanakan (M2) |
-| **F07 — Map** | Blue Resort, Water Tile, Switch, Gate, dan validasi map | Direncanakan (M2) |
-| **F08 — Score** | Pengelolaan skor permainan | Direncanakan (M2) |
-| **F09 — Game Flow** | Menu, GameState, GameLoop, pause, WIN/LOSE | Direncanakan (M2) |
-| **Antarmuka** | Tampilan menu, permainan, HUD, input, dan renderer | Direncanakan (M2) |
+| **F00 - Inisialisasi** | Pemuatan map, spawn entitas, validasi map, restart | Selesai |
+| **F01 - Player** | Pergerakan, nyawa, respawn, invulnerability, aksi bomb | Selesai |
+| **F02 - Bomb** | Normal Bomb, Pumped Bomb, Remote Bomb | Selesai |
+| **F03 - Explosion** | Penyebaran ledakan, damage, chain reaction | Selesai |
+| **F04 - Block** | Indestructible dan Destructible Block (drop Power-Up 30%) | Sebagian: Reinforced Block belum diimplementasikan (tidak dipakai pada Blue Resort) |
+| **F05 - Enemy** | 3 Patrol Enemy, 2 Chase Enemy, Boss Leviathan (4 pola serangan, 2 fase) | Selesai |
+| **F06 - Power-Up** | Bomb Up, Fire Up, Speed Up, Remote Detonator, Heart | Selesai |
+| **F07 - Map** | Blue Resort, Water Tile, Switch, Gate, validasi map | Selesai |
+| **F08 - Score** | Skor musuh dan Boss, bonus nyawa dan timer saat menang | Selesai |
+| **F09 - Game Flow** | Menu, GameState, GameLoop, pause, WIN/LOSE | Selesai |
+| **B01 - GUI** | Antarmuka grafis dengan Java Swing | Selesai |
+| B02 - Bomb Kick | - | Tidak diimplementasikan |
+| B03 - Map Maker | - | Tidak diimplementasikan |
+| B04 - Local Multiplayer | - | Tidak diimplementasikan |
 
 ## Kebutuhan
 
 - JDK 17 atau lebih baru
 - `make` (Linux/macOS, atau Git Bash/WSL di Windows). Gradle tidak perlu dipasang; proyek memakai Gradle Wrapper (`gradlew`).
+- Lingkungan dengan layar grafis (GUI Swing tidak dapat berjalan pada terminal tanpa display).
 
 ## Cara Kompilasi dan Menjalankan
 
-Jalankan dari **folder root repository**, di **terminal sungguhan** (bukan tombol Run di IDE), supaya input keyboard real-time dan file `config/blue_resort.txt` terbaca.
+Jalankan dari **folder root repository** agar file `config/blue_resort.txt` dan folder `assets/` terbaca.
 
+```
 make build    # kompilasi (gradlew installDist)
-make run      # build lalu jalankan permainan
+make run      # build lalu jalankan permainan (GUI)
 make clean    # hapus hasil build
-
+```
 
 Tanpa `make` (mis. Windows biasa):
 
+```
 gradlew.bat installDist
 build\install\NangorBlast\bin\NangorBlast.bat
+```
 
+Argumen opsional: `[path map] [path folder assets]`, contoh `NangorBlast config/blue_resort.txt assets`.
 
 ## Kontrol Permainan
 
@@ -72,10 +80,10 @@ build\install\NangorBlast\bin\NangorBlast.bat
 
 ## Arsitektur Singkat
 
-- **Thread input** (`InputHandler`) hanya membaca tombol dan memasukkan `Command` ke antrean; ia tidak mengubah state permainan.
-- **Thread game loop** (`GameLoop`) tiap siklus mengambil `Command`, memanggil `update(deltaTime)` pada semua `Updatable`, memeriksa kondisi menang/kalah, lalu merender.
+- **Input** (`SwingInputHandler`) hanya menerjemahkan tombol dari event thread Swing menjadi `Command` dan memasukkannya ke antrean; ia tidak mengubah state permainan.
+- **Thread game loop** (`GameLoop`) tiap siklus mengambil `Command`, memanggil `update(deltaTime)` pada semua `Updatable`, memeriksa kondisi menang/kalah, lalu memanggil renderer.
 - Semua timer dihitung dari `deltaTime`, sehingga jeda cukup dengan berhenti memanggil `update`. Restart membangun ulang `GameWorld` dari inisialisasi.
-- `Renderer` hanya membaca `GameWorld` (pemisahan Model - View).
+- **Renderer** (`GamePanel`) hanya membaca `GameWorld` (pemisahan Model - View).
 
 ## Aturan Git Tim
 
@@ -91,3 +99,4 @@ build\install\NangorBlast\bin\NangorBlast.bat
   git diff --staged --stat
   git commit -m "feat: deskripsi perubahan"
   git push -u origin feature/<nama>-<fitur>
+  ```
